@@ -17,6 +17,7 @@ import {
   Idea,
   IdeaColor,
   IdeaTag,
+  LocalByokConfig,
   Profile,
   Subject,
   SubjectStats,
@@ -67,6 +68,9 @@ interface StudentDataContextType {
   openQuickCapture: (prefill?: string) => void;
   toastMessage: string | null;
   showToast: (msg: string) => void;
+  byokConfig: LocalByokConfig;
+  saveByokConfig: (config: LocalByokConfig) => void;
+  clearByokConfig: () => void;
   markAttendance: (
     occurrenceId: string,
     status: AttendanceStatus,
@@ -150,6 +154,46 @@ export function StudentDataProvider({ children }: { children: React.ReactNode })
   const [quickCaptureOpen, setQuickCaptureOpen] = useState(false);
   const [quickCapturePrefill, setQuickCapturePrefill] = useState('');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [byokConfig, setByokConfig] = useState<LocalByokConfig>({
+    provider: 'GEMINI',
+    model: 'gemini-2.5-flash',
+    apiKey: '',
+    baseUrl: '',
+    enabled: false,
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      const savedByok = localStorage.getItem('boots_byok_config');
+      if (savedByok) {
+        setByokConfig(JSON.parse(savedByok));
+      }
+    } catch {
+      // ignore invalid JSON
+    }
+  }, []);
+
+  const saveByokConfig = useCallback((config: LocalByokConfig) => {
+    setByokConfig(config);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('boots_byok_config', JSON.stringify(config));
+    }
+  }, []);
+
+  const clearByokConfig = useCallback(() => {
+    const empty: LocalByokConfig = {
+      provider: 'GEMINI',
+      model: 'gemini-2.5-flash',
+      apiKey: '',
+      baseUrl: '',
+      enabled: false,
+    };
+    setByokConfig(empty);
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem('boots_byok_config');
+    }
+  }, []);
 
   const showToast = useCallback((msg: string) => {
     setToastMessage(msg);
@@ -810,6 +854,9 @@ export function StudentDataProvider({ children }: { children: React.ReactNode })
       openQuickCapture,
       toastMessage,
       showToast,
+      byokConfig,
+      saveByokConfig,
+      clearByokConfig,
       markAttendance,
       addExtraClass,
       updateProfileThreshold,
@@ -853,6 +900,9 @@ export function StudentDataProvider({ children }: { children: React.ReactNode })
       openQuickCapture,
       toastMessage,
       showToast,
+      byokConfig,
+      saveByokConfig,
+      clearByokConfig,
       markAttendance,
       addExtraClass,
       updateProfileThreshold,

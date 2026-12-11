@@ -144,15 +144,16 @@ class AttendancePulseWidgetReceiver : GlanceAppWidgetReceiver() {
 }
 
 /**
- * 3. Next Class Check-In Widget (4x2)
- * Shows the upcoming class and opens Attendance Check-In.
+ * 3. Next Class (What · Where · When) Widget (4x2)
+ * Shows what class is next, where it is (room), and when it starts.
  */
 class NextClassWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val prefs = context.getSharedPreferences("boots_widget_cache", Context.MODE_PRIVATE)
         val subjectCode = prefs.getString("next_subject_code", "CS301") ?: "CS301"
-        val subjectName = prefs.getString("next_subject_name", "Data Structures") ?: "Data Structures"
-        val timeWindow = prefs.getString("next_time", "09:00 - 10:00") ?: "09:00 - 10:00"
+        val subjectName = prefs.getString("next_subject_name", "Data Structures & Algorithms") ?: "Data Structures & Algorithms"
+        val room = prefs.getString("next_room", "Hall 302") ?: "Hall 302"
+        val timeWindow = prefs.getString("next_time", "Today · 09:00 - 10:00") ?: "Today · 09:00 - 10:00"
 
         provideContent {
             GlanceTheme {
@@ -193,11 +194,10 @@ class NextClassWidget : GlanceAppWidget() {
                         )
                     )
                     Text(
-                        text = "Tap to check in ->",
+                        text = "Where: $room",
                         style = TextStyle(
-                            color = GlanceTheme.colors.primary,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium
+                            color = GlanceTheme.colors.onSurfaceVariant,
+                            fontSize = 12.sp
                         )
                     )
                 }

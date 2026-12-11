@@ -225,3 +225,13 @@ export interface Idea {
 }
 
 export type ThemeMode = 'light' | 'dark' | 'system';
+
+export type ByokProvider = 'GEMINI' | 'OPENAI' | 'ANTHROPIC' | 'GROQ' | 'OLLAMA';
+
+export interface LocalByokConfig {
+  provider: ByokProvider;
+  model: string;
+  apiKey: string;
+  baseUrl?: string;
+  enabled: boolean;
+}

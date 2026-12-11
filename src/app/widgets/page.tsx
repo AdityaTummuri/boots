@@ -5,15 +5,14 @@ import {
   Check,
   Clock,
   Copy,
-  Download,
   Lightbulb,
+  MapPin,
   Mic,
   Pause,
   Play,
   RotateCcw,
   ShieldCheck,
   Smartphone,
-  Sparkles,
   Sun,
   Moon,
   X,
@@ -67,6 +66,7 @@ export default function WidgetsPage() {
     subjects,
     subjectStats,
     todayOccurrences,
+    timetableEntries,
     tasks,
     ideas,
     addIdea,
@@ -108,6 +108,48 @@ export default function WidgetsPage() {
 
   const nextPendingClass =
     todayOccurrences.find((o) => o.status === 'PENDING') || todayOccurrences[0];
+
+  const nextClassInfo = (() => {
+    if (nextPendingClass) {
+      const matchedSlot = timetableEntries.find(
+        (e) => e.id === nextPendingClass.timetable_entry_id
+      );
+      return {
+        what: nextPendingClass.subject?.name || 'Scheduled Class',
+        code: nextPendingClass.subject?.subject_code || 'CLASS',
+        type: matchedSlot?.class_type || 'LECTURE',
+        where: matchedSlot?.room || nextPendingClass.notes || 'Room TBA',
+        when: `Today · ${nextPendingClass.start_time} – ${nextPendingClass.end_time}`,
+        status: nextPendingClass.status,
+        occurrenceId: nextPendingClass.id,
+      };
+    }
+
+    // Fallback to next upcoming timetable slot across the week
+    const todayDay = new Date().getDay();
+    const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    for (let offset = 1; offset <= 7; offset++) {
+      const targetDay = (todayDay + offset) % 7;
+      const slots = timetableEntries
+        .filter((e) => e.day_of_week === targetDay && e.is_active)
+        .sort((a, b) => a.start_time.localeCompare(b.start_time));
+      if (slots.length > 0) {
+        const slot = slots[0];
+        const sub = subjects.find((s) => s.id === slot.subject_id);
+        return {
+          what: sub?.name || 'Scheduled Class',
+          code: sub?.subject_code || 'CLASS',
+          type: slot.class_type,
+          where: slot.room || 'Room TBA',
+          when: `${offset === 1 ? 'Tomorrow' : dayNames[targetDay]} · ${slot.start_time} – ${slot.end_time}`,
+          status: 'UPCOMING',
+          occurrenceId: null,
+        };
+      }
+    }
+    return null;
+  })();
+
   const activeTasks = tasks.filter((t) => t.status !== 'COMPLETED').slice(0, 3);
   const pinnedOrLatestIdea = ideas.find((i) => i.is_pinned && !i.is_archived) || ideas[0];
 
@@ -143,11 +185,12 @@ ${JSON.stringify(
     app: 'Boots',
     overallAttendance: overallStats.overallPercentage,
     targetAttendance: profile.default_min_attendance,
-    nextClass: nextPendingClass
+    nextClass: nextClassInfo
       ? {
-          subject: nextPendingClass.subject?.subject_code,
-          time: `${nextPendingClass.start_time}-${nextPendingClass.end_time}`,
-          status: nextPendingClass.status,
+          what: `${nextClassInfo.code} — ${nextClassInfo.what}`,
+          where: nextClassInfo.where,
+          when: nextClassInfo.when,
+          status: nextClassInfo.status,
         }
       : null,
     pinnedIdea: pinnedOrLatestIdea?.content || null,
@@ -320,55 +363,75 @@ ${JSON.stringify(
           </div>
         </div>
 
-        {/* Widget 3: Next Class & 1-Tap Check-In (4x2) */}
+        {/* Widget 3: Next Class — What, Where & When (4x2) */}
         <div className="lg:col-span-6 space-y-2">
           <div className="flex items-center justify-between text-xs text-[var(--ink-muted)] px-1">
-            <span className="font-semibold text-[var(--ink-primary)]">3. Next Class &amp; 1-Tap Check-In</span>
-            <span className="font-mono">4×2 · Interactive</span>
+            <span className="font-semibold text-[var(--ink-primary)]">3. Next Class (What · Where · When)</span>
+            <span className="font-mono">4×2 · Live Schedule</span>
           </div>
           <div className={`rounded-[28px] border p-5 shadow-md transition-colors ${surfaceClass}`}>
-            {nextPendingClass ? (
+            {nextClassInfo ? (
               <div className="space-y-4">
                 <div className="flex items-start justify-between gap-3">
-                  <div>
+                  <div className="space-y-1.5 min-w-0">
                     <div className="flex items-center gap-2">
                       <span className={`px-2 py-0.5 rounded-md text-[11px] font-bold ${currentAccent.bg} ${currentAccent.text}`}>
-                        {nextPendingClass.subject?.subject_code || 'CLASS'}
+                        {nextClassInfo.code}
                       </span>
-                      <span className={`text-xs font-mono tabular-nums ${mutedClass}`}>
-                        {nextPendingClass.start_time} – {nextPendingClass.end_time}
+                      <span className={`text-[10px] font-mono uppercase px-1.5 py-0.5 rounded ${innerCardClass}`}>
+                        {nextClassInfo.type}
                       </span>
                     </div>
-                    <h3 className="text-base font-semibold mt-1.5">
-                      {nextPendingClass.subject?.name || 'Scheduled Class'}
+                    <h3 className="text-base font-semibold truncate">
+                      {nextClassInfo.what}
                     </h3>
                   </div>
-                  <span className={`text-[11px] font-medium px-2.5 py-1 rounded-full border ${innerCardClass}`}>
-                    {nextPendingClass.status}
+                  <span className={`text-[11px] font-medium px-2.5 py-1 rounded-full border shrink-0 ${innerCardClass}`}>
+                    {nextClassInfo.status}
                   </span>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => markAttendance(nextPendingClass.id, 'PRESENT')}
-                    className={`flex items-center justify-center gap-1.5 py-2.5 rounded-2xl text-xs font-semibold transition-opacity ${currentAccent.pill}`}
-                  >
-                    <Check className="w-4 h-4" /> Mark Present
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => markAttendance(nextPendingClass.id, 'ABSENT')}
-                    className={`flex items-center justify-center gap-1.5 py-2.5 rounded-2xl text-xs font-semibold border ${innerCardClass} hover:opacity-80`}
-                  >
-                    <X className="w-4 h-4 text-rose-500" /> Mark Absent
-                  </button>
+                {/* Where & When Pills */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                  <div className={`flex items-center gap-2 px-3 py-2 rounded-xl border ${innerCardClass}`}>
+                    <MapPin className={`w-3.5 h-3.5 shrink-0 ${currentAccent.text}`} />
+                    <div className="min-w-0">
+                      <span className={`block text-[10px] uppercase font-mono ${mutedClass}`}>Where</span>
+                      <span className="font-medium truncate block">{nextClassInfo.where}</span>
+                    </div>
+                  </div>
+                  <div className={`flex items-center gap-2 px-3 py-2 rounded-xl border ${innerCardClass}`}>
+                    <Clock className={`w-3.5 h-3.5 shrink-0 ${currentAccent.text}`} />
+                    <div className="min-w-0">
+                      <span className={`block text-[10px] uppercase font-mono ${mutedClass}`}>When</span>
+                      <span className="font-medium font-mono tabular-nums truncate block">{nextClassInfo.when}</span>
+                    </div>
+                  </div>
                 </div>
+
+                {nextClassInfo.occurrenceId && (
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => markAttendance(nextClassInfo.occurrenceId!, 'PRESENT')}
+                      className={`flex items-center justify-center gap-1.5 py-2.5 rounded-2xl text-xs font-semibold transition-opacity ${currentAccent.pill}`}
+                    >
+                      <Check className="w-4 h-4" /> Mark Present
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => markAttendance(nextClassInfo.occurrenceId!, 'ABSENT')}
+                      className={`flex items-center justify-center gap-1.5 py-2.5 rounded-2xl text-xs font-semibold border ${innerCardClass} hover:opacity-80`}
+                    >
+                      <X className="w-4 h-4 text-rose-500" /> Mark Absent
+                    </button>
+                  </div>
+                )}
               </div>
             ) : (
               <div className="py-4 text-center space-y-1">
-                <p className="text-sm font-semibold">No classes remaining today</p>
-                <p className={`text-xs ${mutedClass}`}>All scheduled sessions are wrapped up.</p>
+                <p className="text-sm font-semibold">No classes scheduled</p>
+                <p className={`text-xs ${mutedClass}`}>Add slots in Timetable to see upcoming classes.</p>
               </div>
             )}
           </div>
