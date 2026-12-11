@@ -1,112 +1,189 @@
+<div align="center">
+
+<img src="public/icon.svg" alt="Boots Logo" width="88" height="88" />
+
 # Boots
 
-**Academic & Idea OS** — Instant idea capture, deterministic attendance tracking, timetable management, tasks, and Android widgets in one local-first app.
+### Academic & Idea OS — *Capture fleeting thoughts, track attendance with exact math, and run Android widgets.*
 
 [![Build Boots Web & Android APK](https://github.com/AdityaTummuri/boots/actions/workflows/build-android.yml/badge.svg)](https://github.com/AdityaTummuri/boots/actions/workflows/build-android.yml)
-![Next.js 15](https://img.shields.io/badge/Next.js-15.5-black)
-![TypeScript](https://img.shields.io/badge/TypeScript-5-blue)
-![Tailwind CSS v4](https://img.shields.io/badge/Tailwind-v4-0f766e)
-![Vitest](https://img.shields.io/badge/Vitest-17%20passing-16a34a)
+![Next.js 15](https://img.shields.io/badge/Next.js-15.5-111315?style=for-the-badge&logo=nextdotjs&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-5-0f766e?style=for-the-badge&logo=typescript&logoColor=white)
+![Tailwind CSS v4](https://img.shields.io/badge/Tailwind-v4-14b8a6?style=for-the-badge&logo=tailwindcss&logoColor=white)
+![Vitest](https://img.shields.io/badge/Vitest-17%20Passing-16a34a?style=for-the-badge&logo=vitest&logoColor=white)
+![Android APK](https://img.shields.io/badge/Android-APK%20via%20CI-3ddc84?style=for-the-badge&logo=android&logoColor=black)
+
+<br />
+
+**[Download Latest Android APK →](https://github.com/AdityaTummuri/boots/actions/workflows/build-android.yml)** · **[Idea Vault](src/app/ideas/page.tsx)** · **[Widget Studio](src/app/widgets/page.tsx)** · **[Attendance Engine](src/lib/attendance-engine.ts)**
+
+</div>
 
 ---
 
-## What's Inside
+## System Overview
 
-- **Instant Idea Taker & Idea Vault (`/ideas`)**
-  - Capture fleeting thoughts in seconds from anywhere using the floating **Capture Idea** button or `Cmd/Ctrl + K` / `Cmd/Ctrl + I`.
-  - Supports **voice dictation** (Web Speech API), tags (`Thought`, `Project`, `Study`, `Build`, `Reminder`), color markers, pinning, search, archiving, inline editing, and **1-click Convert to Task**.
-- **Deterministic Attendance Engine (`/attendance`)**
-  - Pure TypeScript math (`src/lib/attendance-engine.ts`) with zero AI estimation:
-    - Exact attendance percentage (`PRESENT / (PRESENT + ABSENT)` — cancelled/pending classes never penalize you).
-    - Safe-to-skip count (`floor((100 * A - M * T) / M)`) and consecutive recovery count (`ceil((M * T - 100 * A) / (100 - M))`).
-    - Interactive **What-If Simulator** with dual sliders and scenario presets.
-    - Non-destructive **Audit Log** for corrections with optional reasons.
-- **Timetable & Tasks (`/timetable`, `/tasks`)**
-  - Monday–Saturday recurring class schedule (`LECTURE`, `LAB`, `TUTORIAL`, `EXTRA`) and extra/makeup class logging.
-  - Task tracker with priority levels (`LOW`, `MEDIUM`, `HIGH`, `CRITICAL`), categories, due dates, and subject links.
-- **Android Widgets & Mobile Experience (`/widgets`)**
-  - Live interactive **Material You** widget studio (Light/Dark + 4 accent palettes):
-    1. *Instant Idea Taker (4×1)*
-    2. *Attendance Pulse (2×2)*
-    3. *Next Class & 1-Tap Check-In (4×2)*
-    4. *Agenda & Tasks (4×3)*
-    5. *Study Focus Timer (2×2)*
-  - Android PWA **App Shortcuts** (long-press icon for *Capture Idea*, *Idea Vault*, *Attendance*, *Widgets*) and **Share Target** integration.
-  - Native Kotlin **Jetpack Glance** widget templates in [`android-widgets/BootsWidgets.kt`](android-widgets/BootsWidgets.kt).
-- **Light & Dark Mode + Backup/Restore (`/settings`)**
-  - Warm paper Light mode, obsidian Dark mode, and System auto-sync (`boots_theme`).
-  - Export and restore your full state as JSON, or connect Supabase PostgreSQL using [`supabase/schema.sql`](supabase/schema.sql).
+Boots is a **local-first, zero-bloat productivity system** built for students and builders. Every calculation is deterministic TypeScript, every idea is captured in under two seconds, and both Light & Dark themes work out of the box.
+
+```mermaid
+flowchart LR
+    A["⚡ Instant Idea Taker<br/>(⌘K · Voice · Android Share)"] --> B["💡 Idea Vault<br/>(Pin · Tag · Archive)"]
+    B -->|"1-Click Convert"| C["✅ Tasks & Deadlines"]
+    D["📅 Weekly Timetable"] --> E["📍 Today Check-In"]
+    E --> F["📐 Attendance Engine<br/>(Safe Skips · What-If · Audit)"]
+    B & C & E & F --> G["📱 Android Widgets Studio<br/>(PWA Shortcuts · Jetpack Glance APK)"]
+    G --> H[("💾 Local-First Storage<br/>+ Optional Supabase Sync")]
+```
 
 ---
 
-## Download Android APK (GitHub Actions)
+## Core Modules
 
-Every push to `main` builds a fresh Android debug APK automatically via [`.github/workflows/build-android.yml`](.github/workflows/build-android.yml):
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>💡 Instant Idea Taker</h3>
+      <p>Never lose a sudden thought. Press <code>⌘K</code> / <code>Ctrl+K</code> anywhere, tap the floating button, or share text from any Android app.</p>
+      <ul>
+        <li><strong>Voice Dictation</strong> via Web Speech API</li>
+        <li><strong>Tags & Color Stripes</strong> (Project, Study, Build, Reminder)</li>
+        <li><strong>1-Click Convert to Task</strong> from the Idea Vault</li>
+        <li><strong>Pinned & Archived</strong> views with instant search</li>
+      </ul>
+    </td>
+    <td width="50%" valign="top">
+      <h3>📐 Deterministic Attendance</h3>
+      <p>Pure TypeScript math — zero AI guesswork. Cancelled and pending classes never penalize your percentage.</p>
+      <ul>
+        <li><strong>Safe-to-Skip Counter</strong> (<code>floor</code>) &amp; <strong>Recovery Counter</strong> (<code>ceil</code>)</li>
+        <li><strong>What-If Simulator</strong> with dual sliders &amp; presets</li>
+        <li><strong>Non-Destructive Audit Log</strong> for every correction</li>
+        <li><strong>Custom Thresholds</strong> per subject or globally</li>
+      </ul>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>📱 Android Widgets &amp; APK</h3>
+      <p>Designed for Android home screens with both Material Light &amp; Dark previews and native Kotlin templates.</p>
+      <ul>
+        <li><strong>5 Interactive Widgets</strong> in <code>/widgets</code></li>
+        <li><strong>PWA App Shortcuts</strong> (long-press icon → Capture Idea)</li>
+        <li><strong>Android Share Target</strong> into Idea Taker</li>
+        <li><strong>Jetpack Glance</strong> templates in <code>android-widgets/</code></li>
+      </ul>
+    </td>
+    <td width="50%" valign="top">
+      <h3>🌗 Light &amp; Dark Theme OS</h3>
+      <p>Warm paper Light mode, obsidian Dark mode, or System auto-sync — no neon gradients or visual clutter.</p>
+      <ul>
+        <li><strong>Tab-friendly Desktop Sidebar</strong> &amp; <strong>Android Bottom Nav</strong></li>
+        <li><strong>Tabular Monospace Numbers</strong> for percentages &amp; timers</li>
+        <li><strong>JSON Backup &amp; Restore</strong> in <code>/settings</code></li>
+        <li><strong>Offline-First</strong> with optional Supabase sync</li>
+      </ul>
+    </td>
+  </tr>
+</table>
 
-1. Go to the **Actions** tab on GitHub: [`AdityaTummuri/boots/actions`](https://github.com/AdityaTummuri/boots/actions)
-2. Open the latest **Build Boots Web & Android APK** run.
-3. Download the **`boots-android-apk`** artifact, unzip it, and install `app-debug.apk` on your Android device.
+---
+
+## Android Widget Lineup (`/widgets`)
+
+```
+┌─────────────────────────────────────────┐  ┌─────────────────────┐
+│ 💡 Jot an idea before you forget... [🎙] │  │ ATTENDANCE          │
+│ Pinned: Offline flashcard sync · PROJECT│  │ 84.5%     [On Track]│
+└─────────────────────────────────────────┘  │ ████████░░  80% min │
+        Instant Idea Taker (4×1)             └─────────────────────┘
+                                               Attendance Pulse (2×2)
+
+┌─────────────────────────────────────────┐  ┌─────────────────────┐
+│ CS301 · 09:00–10:00           [Pending] │  │ ⏱ FOCUS SPRINT      │
+│ Data Structures & Algorithms            │  │ 25:00      [▶] [↺]  │
+│   [ ✓ Present ]        [ ✕ Absent ]     │  └─────────────────────┘
+└─────────────────────────────────────────┘     Study Timer (2×2)
+       Next Class Check-In (4×2)
+```
+
+---
+
+## Attendance Math Reference
+
+| Status | Condition | Meaning |
+| :--- | :--- | :--- |
+| 🟢 **Safe** | `percentage >= min + margin` | Buffer available — safe consecutive skips shown |
+| 🟡 **Near Edge** | `min <= percentage < min + margin` | Within warning margin (`3%` default) of threshold |
+| 🔴 **Deficit** | `percentage < min` | Exact consecutive classes needed to recover `min%` |
+| ⚪ **No Data** | `conducted == 0` | Waiting on first `PRESENT` or `ABSENT` record |
+
+---
+
+## Get the Android App
+
+Every push to `main` builds a fresh Android APK in GitHub Actions:
+
+1. Open **[Actions → Build Boots Web & Android APK](https://github.com/AdityaTummuri/boots/actions/workflows/build-android.yml)**.
+2. Select the latest successful run.
+3. Download **`boots-android-apk`** from **Artifacts**, unzip, and install `app-debug.apk` on your Android phone.
+
+> Prefer installing without an APK? Open Boots in **Chrome on Android → Menu (⋮) → Add to Home screen** for full PWA shortcuts and Share Target support.
 
 ---
 
 ## Local Development
 
-### Prerequisites
-- Node.js 20+ (tested on Node 22)
-- npm
-
-### Setup & Commands
 ```bash
+# 1. Install dependencies
 npm install
-npm run dev        # Start local dev server at http://localhost:3000
-npm run typecheck  # TypeScript check (tsc --noEmit)
-npm test           # Run Vitest unit tests (17 tests)
-npm run build      # Production Next.js build
+
+# 2. Run dev server
+npm run dev
+
+# 3. Verify types, unit tests, and build
+npm run typecheck
+npm test
+npm run build
 ```
 
-### Static Export for Capacitor / Android
-```bash
-CAPACITOR_BUILD=true npm run build
-```
+<details>
+<summary><strong>Project Directory Map</strong></summary>
 
----
-
-## Project Structure
-
-```
-├── .github/workflows/
-│   └── build-android.yml      # CI: typecheck, Vitest, static export, Capacitor Android APK
+```text
+├── .github/workflows/build-android.yml   # GitHub Actions CI + Capacitor Android APK
 ├── android-widgets/
-│   ├── BootsWidgets.kt        # Native Android Jetpack Glance widget templates
-│   └── README.md              # Android PWA + Glance setup notes
+│   ├── BootsWidgets.kt                   # Native Jetpack Glance widgets
+│   └── README.md                         # Android PWA & Glance setup
 ├── public/
-│   ├── icon.svg               # Boots app icon
-│   └── manifest.json          # PWA manifest, Android shortcuts & share_target
+│   ├── icon.svg                          # Boots geometric mark
+│   └── manifest.json                     # PWA manifest, shortcuts & share_target
 ├── src/
 │   ├── app/
-│   │   ├── page.tsx           # Today dashboard + inline Idea Taker
-│   │   ├── ideas/page.tsx     # Idea Vault
-│   │   ├── widgets/page.tsx   # Android Widget Studio
-│   │   ├── attendance/        # Subject health, What-If simulator, history, audit log
-│   │   ├── timetable/         # Weekly schedule
-│   │   ├── tasks/             # Task tracker
-│   │   ├── documents/         # Knowledge base
-│   │   ├── companion/         # Deterministic tool console
-│   │   └── settings/          # Theme, thresholds, JSON backup/restore
+│   │   ├── page.tsx                      # Today dashboard + inline Idea Taker
+│   │   ├── ideas/page.tsx                # Idea Vault
+│   │   ├── widgets/page.tsx              # Material You Android Widget Studio
+│   │   ├── attendance/page.tsx           # Subject health, simulator, history, audit
+│   │   ├── timetable/page.tsx            # Weekly schedule
+│   │   ├── tasks/page.tsx                # Task tracker
+│   │   ├── documents/page.tsx            # Knowledge base
+│   │   ├── companion/page.tsx            # Deterministic tool console
+│   │   └── settings/page.tsx             # Theme, thresholds, JSON backup/restore
 │   ├── components/
-│   │   ├── ideas/             # Global QuickCaptureModal (Cmd+K, voice, share target)
-│   │   ├── attendance/        # CheckInCard, SubjectHealthCard, WhatIfSimulator
-│   │   ├── timetable/         # WeeklyGrid
-│   │   └── layout/            # Sidebar, MobileTopBar, BottomNav
+│   │   ├── ideas/QuickCaptureModal.tsx   # Global ⌘K & voice capture modal
+│   │   ├── attendance/                   # CheckInCard, SubjectHealthCard, WhatIfSimulator
+│   │   ├── timetable/WeeklyGrid.tsx
+│   │   └── layout/                       # Sidebar, MobileTopBar, BottomNav
 │   └── lib/
-│       ├── attendance-engine.ts
+│       ├── attendance-engine.ts          # Deterministic attendance calculations
 │       ├── types.ts
-│       └── storage/           # Local-first store + optional Supabase sync
-└── supabase/schema.sql        # Optional PostgreSQL schema with RLS
+│       └── storage/                      # Local-first state + Supabase fallback
+└── supabase/schema.sql                   # Optional PostgreSQL schema with RLS
 ```
+
+</details>
 
 ---
 
-## License
-
-MIT — see [LICENSE](LICENSE).
+<div align="center">
+  <sub>MIT License · Built with Next.js, TypeScript, Tailwind CSS &amp; Capacitor</sub>
+</div>
