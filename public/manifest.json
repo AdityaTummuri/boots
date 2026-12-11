@@ -1,57 +1,14 @@
 {
-  "name": "Boots — Academic & Idea OS",
-  "short_name": "Boots",
-  "description": "Instant idea capture, deterministic attendance engine, timetable & Android widgets",
-  "start_url": "/",
-  "display": "standalone",
-  "background_color": "#0B0C0E",
-  "theme_color": "#0F766E",
-  "orientation": "portrait-primary",
+  "id": "/", "name": "Boots", "short_name": "Boots", "description": "Your timetable, attendance, tasks and ideas.",
+  "start_url": "/", "display": "standalone", "background_color": "#121311", "theme_color": "#121311",
   "icons": [
-    {
-      "src": "/icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
-    }
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
-    {
-      "name": "Capture Idea",
-      "short_name": "New Idea",
-      "description": "Jot down an instant idea before you forget",
-      "url": "/?capture=idea",
-      "icons": [{ "src": "/icon.svg", "sizes": "any" }]
-    },
-    {
-      "name": "Idea Vault",
-      "short_name": "Ideas",
-      "description": "Browse and organize captured ideas",
-      "url": "/ideas",
-      "icons": [{ "src": "/icon.svg", "sizes": "any" }]
-    },
-    {
-      "name": "Attendance",
-      "short_name": "Attendance",
-      "description": "Check attendance health and simulator",
-      "url": "/attendance",
-      "icons": [{ "src": "/icon.svg", "sizes": "any" }]
-    },
-    {
-      "name": "Android Widgets",
-      "short_name": "Widgets",
-      "description": "Preview and export Android home widgets",
-      "url": "/widgets",
-      "icons": [{ "src": "/icon.svg", "sizes": "any" }]
-    }
+    { "name": "New idea", "url": "/?capture=1", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Attendance", "url": "/attendance/", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] }
   ],
-  "share_target": {
-    "action": "/",
-    "method": "GET",
-    "params": {
-      "title": "title",
-      "text": "text",
-      "url": "url"
-    }
-  }
+  "share_target": { "action": "/", "method": "GET", "params": { "title": "title", "text": "text", "url": "url" } }
 }

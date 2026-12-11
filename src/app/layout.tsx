@@ -1,52 +1,27 @@
 import type { Metadata, Viewport } from 'next';
+import type { ReactNode } from 'react';
+import { Shell } from '@/components/shell';
 import './globals.css';
-import { Sidebar, MobileTopBar } from '@/components/layout/Sidebar';
-import { BottomNav } from '@/components/layout/BottomNav';
-import { StudentDataProvider } from '@/lib/storage/data-store';
-import { QuickCaptureModal } from '@/components/ideas/QuickCaptureModal';
 
 export const metadata: Metadata = {
-  title: 'Boots — Academic & Idea OS',
-  description:
-    'Instant idea capture, deterministic attendance engine, timetable intelligence & Android widgets',
+  title: 'Boots',
+  description: 'Your timetable, attendance, tasks and ideas.',
   manifest: '/manifest.json',
-  icons: {
-    icon: '/icon.svg',
-    apple: '/icon.svg',
-  },
+  icons: { icon: '/icon.svg', apple: '/icon-192.png' },
 };
-
 export const viewport: Viewport = {
-  width: 'device-width',
-  initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
-  themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#f7f6f3' },
-    { media: '(prefers-color-scheme: dark)', color: '#0b0c0e' },
-  ],
+  width: 'device-width', initialScale: 1, viewportFit: 'cover',
+  themeColor: [{ media: '(prefers-color-scheme: light)', color: '#f1f2f0' }, { media: '(prefers-color-scheme: dark)', color: '#121311' }],
 };
 
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+// Sets the theme before the first paint, so dark mode never flashes white.
+const theme = `try{var t=(JSON.parse(localStorage.getItem('boots.prefs'))||{}).theme}catch(e){}document.documentElement.dataset.theme=t==='dark'||t!=='light'&&matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light'`;
+
+export default function Layout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className="dark" suppressHydrationWarning>
-      <body className="min-h-screen antialiased flex flex-col md:flex-row bg-[var(--bg-canvas)] text-[var(--ink-primary)]">
-        <StudentDataProvider>
-          <Sidebar />
-          <div className="flex-1 flex flex-col min-w-0 pb-20 md:pb-8">
-            <MobileTopBar />
-            <main className="flex-1 px-4 py-5 md:px-8 md:py-7 max-w-6xl mx-auto w-full">
-              {children}
-            </main>
-          </div>
-          <BottomNav />
-          <QuickCaptureModal />
-        </StudentDataProvider>
-      </body>
+    <html lang="en" suppressHydrationWarning>
+      <head><script dangerouslySetInnerHTML={{ __html: theme }} /></head>
+      <body><Shell>{children}</Shell></body>
     </html>
   );
 }

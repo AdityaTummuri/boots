@@ -1,16 +1,23 @@
 {
   "name": "boots",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start",
+    "start": "npx serve out",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "android": "next build && cap sync android"
   },
   "dependencies": {
-    "@supabase/ssr": "^0.5.2",
+    "@capacitor/android": "^7.6.11",
+    "@capacitor/app": "^7.1.2",
+    "@capacitor/core": "^7.6.11",
+    "@capacitor/filesystem": "^7.1.9",
+    "@capacitor/local-notifications": "^7.0.7",
+    "@capacitor/share": "^7.0.4",
+    "@fontsource-variable/archivo": "^5.3.1",
     "@supabase/supabase-js": "^2.49.1",
     "lucide-react": "^1.16.0",
     "next": "^15.2.0",
@@ -18,12 +25,11 @@
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
-    "@tailwindcss/postcss": "^4.0.0",
+    "@capacitor/cli": "^7.6.11",
     "@types/node": "^22.13.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
-    "postcss": "^8.5.1",
-    "tailwindcss": "^4.0.0",
+    "sharp": "^0.35.6",
     "typescript": "^5.7.3",
     "vitest": "^3.0.5"
   }

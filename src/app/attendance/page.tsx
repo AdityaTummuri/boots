@@ -1,363 +1,134 @@
 'use client';
+import Link from 'next/link';
+import { useState } from 'react';
+import { MarkButtons } from '@/components/classes';
+import { Field, plural, Sheet } from '@/components/ui';
+import { live, Subject } from '@/lib/model';
+import { addDays, fmtDate, fmtPct, fmtTime, overall, project, Session, sessionsOn, Stats, subjectStats } from '@/lib/schedule';
+import { put, removeSubject, toast, useData, useNow } from '@/lib/store';
 
-import React, { useState } from 'react';
-import {
-  CheckCircle2,
-  Sliders,
-  History,
-  FileSpreadsheet,
-  Plus,
-  Clock,
-  ShieldCheck,
-  Trash2,
-} from 'lucide-react';
-import { useStudentData } from '@/lib/storage/data-store';
-import { SubjectHealthCard } from '@/components/attendance/SubjectHealthCard';
-import { WhatIfSimulator } from '@/components/attendance/WhatIfSimulator';
+const advice = (s: Stats) => s.state === 'none' ? 'No classes marked yet' : s.state === 'low'
+  ? s.mustAttend === Infinity ? `Can’t get back to ${s.min}%` : `Attend the next ${s.mustAttend === 1 ? 'class' : plural(s.mustAttend, 'class')}`
+  : s.canMiss ? `Can miss ${plural(s.canMiss, 'class')}` : 'Can’t miss the next class';
+const tone = (s: Stats) => (s.state === 'low' ? 'bad' : s.state === 'edge' ? 'warn' : s.state === 'safe' ? 'good' : 'soft');
 
-export default function AttendancePage() {
-  const {
-    subjects,
-    subjectStats,
-    occurrences,
-    auditLogs,
-    addSubject,
-    deleteSubject,
-    profile,
-    showToast,
-  } = useStudentData();
+const Bar = ({ st }: { st: Stats }) => <div className="bar" aria-hidden><i className={st.state} style={{ width: `${st.pct ?? 0}%` }} /><b style={{ left: `calc(${st.min}% - 1px)` }} /></div>;
 
-  const [activeTab, setActiveTab] = useState<'cards' | 'simulator' | 'history' | 'audit'>('cards');
-  const [selectedSubjectForSim, setSelectedSubjectForSim] = useState<string>(subjects[0]?.id || '');
-  const [historySubjectFilter, setHistorySubjectFilter] = useState<string>('ALL');
-
-  const [showAddSubjectModal, setShowAddSubjectModal] = useState(false);
-  const [newSubName, setNewSubName] = useState('');
-  const [newSubCode, setNewSubCode] = useState('');
-  const [newSubSemester, setNewSubSemester] = useState('Semester 3');
-  const [newSubMin, setNewSubMin] = useState<number>(profile.default_min_attendance || 80);
-
-  const handleAddSubjectSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newSubName || !newSubCode) return;
-
-    await addSubject({
-      name: newSubName,
-      subject_code: newSubCode,
-      semester: newSubSemester,
-      minimum_attendance_percentage: newSubMin,
-    });
-
-    showToast(`Added ${newSubCode.toUpperCase()}`);
-    setNewSubName('');
-    setNewSubCode('');
-    setShowAddSubjectModal(false);
-  };
-
-  const handleSimulateSubject = (subjectId: string) => {
-    setSelectedSubjectForSim(subjectId);
-    setActiveTab('simulator');
-  };
-
-  const filteredHistory = occurrences
-    .filter((o) => o.status !== 'PENDING')
-    .filter((o) => (historySubjectFilter === 'ALL' ? true : o.subject_id === historySubjectFilter))
-    .sort((a, b) => b.scheduled_date.localeCompare(a.scheduled_date));
-
+export default function Attendance() {
+  const data = useData();
+  const [open, setOpen] = useState<string | null>(null);
+  const o = overall(data);
+  const list = live(data.subjects).map((s) => ({ s, st: subjectStats(data, s) }))
+    .sort((a, b) => (a.st.pct === null ? 1 : b.st.pct === null ? -1 : a.st.pct - a.st.min - (b.st.pct - b.st.min)) || a.s.name.localeCompare(b.s.name));
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-5 border-b border-[var(--border-hairline)]">
-        <div>
-          <div className="flex items-center gap-1.5 text-xs font-medium text-[var(--accent-primary)] uppercase tracking-wider mb-1">
-            <CheckCircle2 className="w-3.5 h-3.5" /> Deterministic Engine
-          </div>
-          <h1 className="text-2xl font-bold tracking-tight text-[var(--ink-primary)]">
-            Attendance &amp; Margins
-          </h1>
-          <p className="text-sm text-[var(--ink-secondary)] mt-0.5">
-            Exact safe-to-skip counts, what-if projections, and non-destructive audit history.
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => setShowAddSubjectModal(true)}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-white text-xs font-semibold rounded-lg transition-colors self-start md:self-auto"
-        >
-          <Plus className="w-3.5 h-3.5" /> Add Subject
-        </button>
-      </div>
-
-      {/* Tabs */}
-      <div className="flex items-center gap-1.5 border-b border-[var(--border-hairline)] overflow-x-auto pb-2">
-        {(
-          [
-            { id: 'cards', label: `Subjects (${subjects.length})`, icon: ShieldCheck },
-            { id: 'simulator', label: 'What-If Simulator', icon: Sliders },
-            { id: 'history', label: `History (${filteredHistory.length})`, icon: History },
-            { id: 'audit', label: `Audit Log (${auditLogs.length})`, icon: FileSpreadsheet },
-          ] as const
-        ).map((tab) => {
-          const Icon = tab.icon;
-          const active = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActiveTab(tab.id)}
-              className={`flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-lg transition-colors shrink-0 ${
-                active
-                  ? 'bg-[var(--ink-primary)] text-[var(--bg-surface)] font-semibold'
-                  : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--bg-elevated)]'
-              }`}
-            >
-              <Icon className="w-3.5 h-3.5" /> {tab.label}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Subject Health Cards */}
-      {activeTab === 'cards' && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {subjects.map((sub) => {
-            const stats = subjectStats[sub.id];
-            if (!stats) return null;
-            return (
-              <div key={sub.id} className="relative group">
-                <SubjectHealthCard
-                  stats={stats}
-                  onSimulateClick={handleSimulateSubject}
-                />
-                {subjects.length > 1 && (
-                  <button
-                    type="button"
-                    onClick={() => deleteSubject(sub.id)}
-                    title="Remove subject"
-                    className="opacity-0 group-hover:opacity-100 absolute top-3 right-3 p-1.5 rounded-md bg-[var(--bg-elevated)] text-[var(--ink-muted)] hover:text-rose-500 transition-opacity"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
+    <main>
+      <header className="head"><h1>Attendance</h1></header>
+      {!list.length ? <div className="empty"><h2>No subjects yet</h2><p className="soft">Your subjects come from your timetable.</p><Link className="btn main" href="/plan?add">Add timetable</Link></div> : (
+        <div className="split">
+          <div>
+            <div className={`huge ${o.state === 'low' ? 'bad' : ''}`}>{fmtPct(o.pct)}</div>
+            <p className="soft" style={{ marginTop: 10 }}>{o.pct === null ? 'Mark a class to see your attendance.' : `${o.attended} of ${plural(o.held, 'class')} attended, minimum ${o.min}%`}</p>
+            <section>
+              <h2>Subjects</h2>
+              <div className="list">
+                {list.map(({ s, st }) => (
+                  <button key={s.id} className="item" style={{ display: 'block', padding: '14px 0', borderTop: '1px solid var(--line)' }} onClick={() => setOpen(s.id)}>
+                    <span className="row between"><span className="name grow">{s.name}</span><span className="name">{fmtPct(st.pct)}</span></span>
+                    <Bar st={st} />
+                    <span className="row between small"><span className={`name ${tone(st)}`}>{advice(st)}</span><span className="soft">{st.held > 0 && `${st.attended} of ${st.held}`}</span></span>
                   </button>
-                )}
+                ))}
               </div>
-            );
-          })}
+            </section>
+          </div>
+          <div><Leave /></div>
         </div>
       )}
+      {open && data.subjects[open] && !data.subjects[open].gone && <SubjectSheet s={data.subjects[open]} onClose={() => setOpen(null)} />}
+    </main>
+  );
+}
 
-      {/* What-If Simulator */}
-      {activeTab === 'simulator' && (
-        <WhatIfSimulator
-          subjects={subjects}
-          subjectStats={subjectStats}
-          initialSubjectId={selectedSubjectForSim}
-        />
+function Leave() {
+  const data = useData(), { today } = useNow();
+  const [from, setFrom] = useState(() => addDays(today, 1)), [to, setTo] = useState(() => addDays(today, 1));
+  const rows = from && to && from <= to ? project(data, from, to, today) : [];
+  const bad = rows.filter((r) => r.after.state === 'low').length;
+  return (
+    <section>
+      <h2>Planning to miss some days?</h2>
+      <div className="two">
+        <Field label="From"><input className="in" type="date" min={today} value={from} onChange={(e) => { setFrom(e.target.value); if (e.target.value > to) setTo(e.target.value); }} /></Field>
+        <Field label="Until"><input className="in" type="date" min={from || today} value={to} onChange={(e) => setTo(e.target.value)} /></Field>
+      </div>
+      {!rows.length ? <p className="soft" style={{ marginTop: 14 }}>{from > to ? 'The last day must be after the first.' : 'No classes on those days, so nothing changes.'}</p> : (
+        <>
+          <p style={{ margin: '16px 0 6px' }} className={`name ${bad ? 'bad' : 'good'}`}>{bad ? `${plural(bad, 'subject')} would be below the minimum` : 'You’d stay above the minimum'}</p>
+          <table>
+            <thead><tr><th>Subject</th><th className="n">Missed</th><th className="n">Now</th><th className="n">After</th></tr></thead>
+            <tbody>{rows.map((r) => <tr key={r.subject.id}><td>{r.subject.name}</td><td className="n">{r.missed}</td><td className="n">{fmtPct(r.before.pct)}</td><td className={`n name ${tone(r.after)}`}>{fmtPct(r.after.pct)}</td></tr>)}</tbody>
+          </table>
+          <p className="soft small" style={{ marginTop: 10 }}>Assumes you attend every class until then.</p>
+        </>
       )}
+    </section>
+  );
+}
 
-      {/* History */}
-      {activeTab === 'history' && (
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <label htmlFor="history-subject-filter" className="text-xs text-[var(--ink-secondary)] font-medium">
-              Filter by subject:
-            </label>
-            <select
-              id="history-subject-filter"
-              value={historySubjectFilter}
-              onChange={(e) => setHistorySubjectFilter(e.target.value)}
-              className="px-3 py-1.5 text-xs font-medium rounded-lg bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-[var(--ink-primary)] focus:outline-none"
-            >
-              <option value="ALL">All Subjects</option>
-              {subjects.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.subject_code} — {s.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-xl overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs text-[var(--ink-secondary)]">
-                <thead className="bg-[var(--bg-elevated)] text-[var(--ink-muted)] uppercase font-semibold border-b border-[var(--border-hairline)]">
-                  <tr>
-                    <th className="py-3 px-4">Date</th>
-                    <th className="py-3 px-4">Subject</th>
-                    <th className="py-3 px-4">Time</th>
-                    <th className="py-3 px-4">Status</th>
-                    <th className="py-3 px-4">Notes</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--border-hairline)]">
-                  {filteredHistory.length === 0 ? (
-                    <tr>
-                      <td colSpan={5} className="py-8 text-center text-[var(--ink-muted)]">
-                        No attendance history records match the filter.
-                      </td>
-                    </tr>
-                  ) : (
-                    filteredHistory.map((occ) => {
-                      const sub = subjects.find((s) => s.id === occ.subject_id);
-                      return (
-                        <tr key={occ.id} className="hover:bg-[var(--bg-elevated)]/50 transition-colors">
-                          <td className="py-3 px-4 font-mono font-medium text-[var(--ink-primary)] tabular-nums">
-                            {occ.scheduled_date}
-                          </td>
-                          <td className="py-3 px-4">
-                            <span className="font-mono font-semibold text-[var(--ink-primary)]">
-                              {sub?.subject_code}
-                            </span>{' '}
-                            — {sub?.name}
-                          </td>
-                          <td className="py-3 px-4 font-mono tabular-nums">
-                            {occ.start_time}–{occ.end_time}
-                          </td>
-                          <td className="py-3 px-4">
-                            <span
-                              className={`px-2 py-0.5 rounded text-[11px] font-semibold ${
-                                occ.status === 'PRESENT'
-                                  ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400'
-                                  : occ.status === 'ABSENT'
-                                  ? 'bg-rose-500/12 text-rose-700 dark:text-rose-400'
-                                  : 'bg-[var(--bg-elevated)] text-[var(--ink-muted)]'
-                              }`}
-                            >
-                              {occ.status}
-                            </span>
-                          </td>
-                          <td className="py-3 px-4 text-[var(--ink-muted)] truncate max-w-xs">
-                            {occ.notes || '—'}
-                          </td>
-                        </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Audit Log */}
-      {activeTab === 'audit' && (
-        <div className="space-y-3">
-          <div className="p-3.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-xs text-[var(--ink-secondary)] flex items-center gap-2">
-            <Clock className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
-            <span>
-              All modifications, status reversals, and attendance corrections are permanently logged.
-            </span>
-          </div>
-
-          <div className="bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-xl divide-y divide-[var(--border-hairline)]">
-            {auditLogs.map((log) => (
-              <div key={log.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono font-semibold px-1.5 py-0.5 rounded bg-[var(--bg-elevated)] text-[var(--ink-primary)]">
-                      {log.action}
-                    </span>
-                    <span className="text-[var(--ink-secondary)]">{log.entity_type}</span>
-                    <span className="font-mono text-[11px] text-[var(--ink-muted)]">{log.entity_id}</span>
-                  </div>
-                  {log.new_value && (
-                    <p className="font-mono text-[11px] text-[var(--ink-muted)]">
-                      {JSON.stringify(log.new_value)}
-                    </p>
-                  )}
+function SubjectSheet({ s, onClose }: { s: Subject; onClose: () => void }) {
+  const data = useData(), { today } = useNow();
+  const st = subjectStats(data, s);
+  const [f, set] = useState({ name: s.name, min: s.min === null ? '' : String(s.min), a: String(s.baseAttended), h: String(s.baseHeld) });
+  const [editing, setEditing] = useState<string | null>(null);
+  const marks = live(data.marks).filter((m) => m.subjectId === s.id && m.status).sort((a, b) => (b.date + b.start).localeCompare(a.date + a.start));
+  const label = { present: 'Present', absent: 'Absent', cancelled: 'Cancelled' };
+  const a = Number(f.a), h = Number(f.h), min = f.min.trim() === '' ? null : Number(f.min);
+  const whole = (n: number) => Number.isInteger(n) && n >= 0;
+  const problem = !f.name.trim() ? 'Enter a name.' : !whole(a) || !whole(h) ? 'Use whole numbers.' : a > h ? 'Attended can’t be more than held.' : min !== null && !(min > 0 && min <= 100) ? 'The minimum must be from 1 to 100.' : '';
+  return (
+    <Sheet title={s.name} onClose={onClose}>
+      <div className="row between"><span className="huge" style={{ fontSize: 52 }}>{fmtPct(st.pct)}</span></div>
+      <p className={`name ${tone(st)}`} style={{ marginTop: 8 }}>{advice(st)}</p>
+      <Bar st={st} />
+      {marks.length > 0 && (
+        <section>
+          <h2>History</h2>
+          <div className="sew" aria-hidden style={{ marginBottom: 14 }}>{marks.filter((m) => m.status !== 'cancelled').slice(0, 60).reverse().map((m) => <i key={m.id} className={m.status === 'absent' ? 'no' : ''} />)}</div>
+          <div className="list">
+            {marks.slice(0, 200).map((m) => {
+              const session: Session = { ...m, subject: s };
+              return (
+                <div key={m.id} style={{ padding: '4px 0' }}>
+                  <button className="item" style={{ minHeight: 48 }} aria-expanded={editing === m.id} onClick={() => setEditing(editing === m.id ? null : m.id)}>
+                    <span className="grow">{fmtDate(m.date, today)}<span className="soft small">, {fmtTime(m.start)}</span></span>
+                    <span className={`name ${m.status === 'absent' ? 'bad' : m.status === 'present' ? 'good' : 'soft'}`}>{label[m.status!]}</span>
+                  </button>
+                  {editing === m.id && <div style={{ paddingBottom: 12 }}>
+                    <MarkButtons s={session} />
+                    {m.log.length > 1 && <p className="soft small" style={{ marginTop: 8 }}>Changed: {m.log.map((l) => `${l.status ? label[l.status] : 'Unmarked'} (${new Date(l.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })})`).join(', ')}</p>}
+                  </div>}
                 </div>
-                <span className="font-mono text-[11px] text-[var(--ink-muted)] tabular-nums shrink-0">
-                  {new Date(log.created_at).toLocaleString()}
-                </span>
-              </div>
-            ))}
+              );
+            })}
           </div>
-        </div>
+        </section>
       )}
-
-      {/* Add Subject Modal */}
-      {showAddSubjectModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-[2px]">
-          <div className="bg-[var(--bg-surface)] border border-[var(--border-strong)] rounded-2xl max-w-md w-full p-5 shadow-2xl">
-            <h3 className="text-sm font-semibold text-[var(--ink-primary)] mb-4">
-              Add Subject
-            </h3>
-            <form onSubmit={handleAddSubjectSubmit} className="space-y-3.5">
-              <div>
-                <label className="block text-xs font-medium text-[var(--ink-secondary)] mb-1">
-                  Subject Name
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={newSubName}
-                  onChange={(e) => setNewSubName(e.target.value)}
-                  placeholder="e.g. Computer Networks"
-                  className="w-full px-3 py-2 text-xs rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-hairline)] text-[var(--ink-primary)] focus:outline-none"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-medium text-[var(--ink-secondary)] mb-1">
-                    Code
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={newSubCode}
-                    onChange={(e) => setNewSubCode(e.target.value)}
-                    placeholder="CS304"
-                    className="w-full px-3 py-2 text-xs rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-hairline)] text-[var(--ink-primary)] focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-[var(--ink-secondary)] mb-1">
-                    Min Attendance %
-                  </label>
-                  <input
-                    type="number"
-                    min={50}
-                    max={100}
-                    value={newSubMin}
-                    onChange={(e) => setNewSubMin(Number(e.target.value))}
-                    className="w-full px-3 py-2 text-xs rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-hairline)] text-[var(--ink-primary)] focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-[var(--ink-secondary)] mb-1">
-                  Semester
-                </label>
-                <input
-                  type="text"
-                  value={newSubSemester}
-                  onChange={(e) => setNewSubSemester(e.target.value)}
-                  className="w-full px-3 py-2 text-xs rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-hairline)] text-[var(--ink-primary)] focus:outline-none"
-                />
-              </div>
-
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowAddSubjectModal(false)}
-                  className="px-3.5 py-1.5 text-xs font-medium text-[var(--ink-secondary)] hover:bg-[var(--bg-elevated)] rounded-lg"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-1.5 text-xs font-semibold bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-white rounded-lg"
-                >
-                  Create Subject
-                </button>
-              </div>
-            </form>
+      <section>
+        <h2>Details</h2>
+        <form className="stack" onSubmit={(e) => { e.preventDefault(); if (!problem) { put('subjects', { ...s, name: f.name.trim(), min, baseAttended: a, baseHeld: h }); toast('Saved'); onClose(); } }}>
+          <Field label="Name"><input className="in" value={f.name} onChange={(e) => set({ ...f, name: e.target.value })} /></Field>
+          <div className="two">
+            <Field label="Attended before Boots"><input className="in" inputMode="numeric" value={f.a} onChange={(e) => set({ ...f, a: e.target.value })} /></Field>
+            <Field label="Held before Boots"><input className="in" inputMode="numeric" value={f.h} onChange={(e) => set({ ...f, h: e.target.value })} /></Field>
           </div>
-        </div>
-      )}
-    </div>
+          <Field label="Minimum for this subject (%)"><input className="in" inputMode="decimal" placeholder={`${data.settings.min}`} value={f.min} onChange={(e) => set({ ...f, min: e.target.value })} /></Field>
+          {problem && <p className="bad small">{problem}</p>}
+          <div className="row">
+            <button type="button" className="btn danger" onClick={() => { if (confirm(`Delete ${s.name}, its classes and its attendance?`)) { onClose(); removeSubject(s.id); toast(`${s.name} deleted`); } }}>Delete</button>
+            <button className="btn main grow" disabled={!!problem}>Save</button>
+          </div>
+        </form>
+      </section>
+    </Sheet>
   );
 }

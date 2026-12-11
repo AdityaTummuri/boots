@@ -1,0 +1,4 @@
+import Link from 'next/link';
+export default function NotFound() {
+  return <main className="stack"><h1>Page not found</h1><div><Link className="btn" href="/">Go to Today</Link></div></main>;
+}

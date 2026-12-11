@@ -1,15 +1,5 @@
 import type { NextConfig } from 'next';
 
-const isCapacitorBuild = process.env.CAPACITOR_BUILD === 'true';
-
-const nextConfig: NextConfig = {
-  reactStrictMode: true,
-  ...(isCapacitorBuild
-    ? {
-        output: 'export',
-        images: { unoptimized: true },
-      }
-    : {}),
-};
-
-export default nextConfig;
+// Boots has no server: it builds to static files for the web and the Android app alike.
+const config: NextConfig = { output: 'export', trailingSlash: true, reactStrictMode: true, images: { unoptimized: true } };
+export default config;
