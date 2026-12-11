@@ -9,7 +9,7 @@ import {
   Trash2,
   BookOpen,
 } from 'lucide-react';
-import { ClassType, Subject, TimetableEntry } from '@/lib/types';
+import { ClassType } from '@/lib/types';
 import { useStudentData } from '@/lib/storage/data-store';
 
 const DAYS = [
@@ -28,12 +28,15 @@ export function WeeklyGrid() {
     addTimetableEntry,
     deleteTimetableEntry,
     timetableVersion,
+    showToast,
   } = useStudentData();
 
-  const [activeDay, setActiveDay] = useState<number>(1);
+  const [activeDay, setActiveDay] = useState<number>(() => {
+    const d = new Date().getDay();
+    return d >= 1 && d <= 6 ? d : 1;
+  });
   const [showAddModal, setShowAddModal] = useState(false);
 
-  // Form state
   const [newSubjectId, setNewSubjectId] = useState<string>(subjects[0]?.id || '');
   const [newDayOfWeek, setNewDayOfWeek] = useState<number>(1);
   const [newStartTime, setNewStartTime] = useState<string>('09:00');
@@ -55,6 +58,7 @@ export function WeeklyGrid() {
       is_active: true,
     });
 
+    showToast('Timetable slot added');
     setShowAddModal(false);
   };
 
@@ -68,25 +72,25 @@ export function WeeklyGrid() {
     switch (type) {
       case 'LAB':
         return (
-          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-purple-500/15 text-purple-400 border border-purple-500/25">
+          <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-indigo-500/12 text-indigo-700 dark:text-indigo-400">
             LAB
           </span>
         );
       case 'TUTORIAL':
         return (
-          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/15 text-amber-400 border border-amber-500/25">
+          <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-500/12 text-amber-700 dark:text-amber-400">
             TUTORIAL
           </span>
         );
       case 'EXTRA':
         return (
-          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/15 text-rose-400 border border-rose-500/25">
+          <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-rose-500/12 text-rose-700 dark:text-rose-400">
             EXTRA
           </span>
         );
       default:
         return (
-          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-500/15 text-blue-400 border border-blue-500/25">
+          <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-teal-500/12 text-teal-700 dark:text-teal-400">
             LECTURE
           </span>
         );
@@ -94,16 +98,15 @@ export function WeeklyGrid() {
   };
 
   return (
-    <div className="space-y-6">
-      {/* Header with Version Info & Add Button */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-[#111827] border border-[#1f293d] p-5 rounded-2xl">
+    <div className="space-y-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-[var(--bg-surface)] border border-[var(--border-hairline)] p-4 rounded-xl">
         <div>
-          <h2 className="text-base font-semibold text-slate-100 flex items-center gap-2">
-            <Calendar className="w-4 h-4 text-blue-400" />
+          <h2 className="text-sm font-semibold text-[var(--ink-primary)] flex items-center gap-2">
+            <Calendar className="w-4 h-4 text-[var(--accent-primary)]" />
             {timetableVersion?.version_name || 'Active Timetable'}
           </h2>
-          <p className="text-xs text-slate-400 mt-1">
-            Effective: {timetableVersion?.effective_from} to{' '}
+          <p className="text-xs text-[var(--ink-muted)] mt-0.5">
+            Effective {timetableVersion?.effective_from} to{' '}
             {timetableVersion?.effective_until || 'End of Semester'}
           </p>
         </div>
@@ -113,14 +116,14 @@ export function WeeklyGrid() {
             setNewDayOfWeek(activeDay);
             setShowAddModal(true);
           }}
-          className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold shadow-sm transition-colors self-start sm:self-auto"
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-white text-xs font-semibold transition-colors self-start sm:self-auto"
         >
-          <Plus className="w-4 h-4" /> Add Slot
+          <Plus className="w-3.5 h-3.5" /> Add Slot
         </button>
       </div>
 
-      {/* Day Selector Pills */}
-      <div className="flex items-center gap-1.5 p-1.5 bg-[#0c1220] border border-[#1f293d] rounded-xl overflow-x-auto">
+      {/* Day Selector */}
+      <div className="flex items-center gap-1.5 p-1.5 bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-xl overflow-x-auto">
         {DAYS.map((day) => {
           const count = getEntriesForDay(day.dayIndex).length;
           const isActive = activeDay === day.dayIndex;
@@ -130,16 +133,18 @@ export function WeeklyGrid() {
               key={day.dayIndex}
               type="button"
               onClick={() => setActiveDay(day.dayIndex)}
-              className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-medium transition-all shrink-0 ${
+              className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors shrink-0 ${
                 isActive
-                  ? 'bg-blue-600 text-white shadow-sm font-semibold'
-                  : 'text-slate-400 hover:text-slate-200 hover:bg-[#111827]'
+                  ? 'bg-[var(--ink-primary)] text-[var(--bg-surface)] font-semibold'
+                  : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--bg-elevated)]'
               }`}
             >
               <span>{day.name}</span>
               <span
-                className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
-                  isActive ? 'bg-white/20 text-white' : 'bg-slate-800 text-slate-400'
+                className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
+                  isActive
+                    ? 'bg-white/20 text-[var(--bg-surface)]'
+                    : 'bg-[var(--bg-elevated)] text-[var(--ink-muted)]'
                 }`}
               >
                 {count}
@@ -149,12 +154,11 @@ export function WeeklyGrid() {
         })}
       </div>
 
-      {/* Active Day Slots List */}
-      <div className="space-y-3">
+      {/* Slots */}
+      <div className="space-y-2.5">
         {getEntriesForDay(activeDay).length === 0 ? (
-          <div className="p-8 text-center bg-[#111827] border border-[#1f293d] rounded-xl text-slate-500 text-xs">
-            No classes scheduled for {DAYS.find((d) => d.dayIndex === activeDay)?.name}. Tap
-            &quot;Add Slot&quot; to configure a class.
+          <div className="p-8 text-center bg-[var(--bg-surface)] border border-dashed border-[var(--border-strong)] rounded-xl text-[var(--ink-muted)] text-xs">
+            No classes scheduled for {DAYS.find((d) => d.dayIndex === activeDay)?.name}.
           </div>
         ) : (
           getEntriesForDay(activeDay).map((entry) => {
@@ -163,44 +167,43 @@ export function WeeklyGrid() {
             return (
               <div
                 key={entry.id}
-                className="bg-[#111827] border border-[#1f293d] hover:border-slate-700 p-4 rounded-xl flex items-center justify-between gap-4 transition-all"
+                className="bg-[var(--bg-surface)] border border-[var(--border-hairline)] hover:border-[var(--border-strong)] p-4 rounded-xl flex items-center justify-between gap-4 transition-colors"
               >
-                <div className="flex items-center gap-4">
-                  {/* Time badge */}
-                  <div className="p-2.5 rounded-xl bg-[#0c1220] border border-[#1f293d] text-center min-w-[100px]">
-                    <div className="text-xs font-bold text-white flex items-center justify-center gap-1">
-                      <Clock className="w-3.5 h-3.5 text-blue-400" />
+                <div className="flex items-center gap-4 min-w-0">
+                  <div className="px-3 py-2 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-hairline)] text-center min-w-[96px] shrink-0">
+                    <div className="text-xs font-mono font-bold text-[var(--ink-primary)] flex items-center justify-center gap-1 tabular-nums">
+                      <Clock className="w-3 h-3 text-[var(--accent-primary)]" />
                       {entry.start_time}
                     </div>
-                    <div className="text-[10px] text-slate-500">to {entry.end_time}</div>
+                    <div className="text-[10px] font-mono text-[var(--ink-muted)] tabular-nums">
+                      to {entry.end_time}
+                    </div>
                   </div>
 
-                  {/* Subject Details */}
-                  <div>
+                  <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="text-xs font-bold text-blue-400">
+                      <span className="text-xs font-mono font-bold text-[var(--accent-primary)]">
                         {subject?.subject_code || 'CLASS'}
                       </span>
                       {getTypeBadge(entry.class_type)}
                     </div>
-                    <h4 className="font-semibold text-sm text-slate-100 mt-1">
+                    <h4 className="font-semibold text-sm text-[var(--ink-primary)] mt-1 truncate">
                       {subject?.name || 'Class Session'}
                     </h4>
                     {entry.room && (
-                      <p className="text-xs text-slate-400 flex items-center gap-1 mt-1">
-                        <MapPin className="w-3 h-3 text-slate-500" />
+                      <p className="text-xs text-[var(--ink-muted)] flex items-center gap-1 mt-0.5">
+                        <MapPin className="w-3 h-3" />
                         {entry.room}
                       </p>
                     )}
                   </div>
                 </div>
 
-                {/* Delete button */}
                 <button
                   type="button"
                   onClick={() => deleteTimetableEntry(entry.id)}
                   title="Remove slot"
-                  className="p-2 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition-colors"
+                  className="p-2 rounded-lg text-[var(--ink-muted)] hover:text-rose-500 hover:bg-rose-500/10 transition-colors shrink-0"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>
@@ -212,24 +215,24 @@ export function WeeklyGrid() {
 
       {/* Add Slot Modal */}
       {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-in fade-in">
-          <div className="bg-[#111827] border border-[#1f293d] rounded-2xl max-w-md w-full p-6 shadow-2xl">
-            <h3 className="text-base font-semibold text-slate-100 mb-4 flex items-center gap-2">
-              <BookOpen className="w-4 h-4 text-blue-400" /> Add Timetable Slot
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-[2px]">
+          <div className="bg-[var(--bg-surface)] border border-[var(--border-strong)] rounded-2xl max-w-md w-full p-5 shadow-2xl">
+            <h3 className="text-sm font-semibold text-[var(--ink-primary)] mb-4 flex items-center gap-2">
+              <BookOpen className="w-4 h-4 text-[var(--accent-primary)]" /> Add Timetable Slot
             </h3>
-            <form onSubmit={handleAddEntry} className="space-y-4">
+            <form onSubmit={handleAddEntry} className="space-y-3.5">
               <div>
-                <label className="block text-xs font-medium text-slate-400 mb-1">
+                <label className="block text-xs font-medium text-[var(--ink-secondary)] mb-1">
                   Subject
                 </label>
                 <select
                   value={newSubjectId}
                   onChange={(e) => setNewSubjectId(e.target.value)}
-                  className="w-full px-3 py-2 text-xs rounded-lg bg-[#0c1220] border border-[#1f293d] text-slate-200 focus:outline-none focus:border-blue-500"
+                  className="w-full px-3 py-2 text-xs rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-hairline)] text-[var(--ink-primary)] focus:outline-none"
                 >
                   {subjects.map((s) => (
                     <option key={s.id} value={s.id}>
-                      {s.subject_code} - {s.name}
+                      {s.subject_code} — {s.name}
                     </option>
                   ))}
                 </select>
@@ -237,11 +240,11 @@ export function WeeklyGrid() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-slate-400 mb-1">Day</label>
+                  <label className="block text-xs font-medium text-[var(--ink-secondary)] mb-1">Day</label>
                   <select
                     value={newDayOfWeek}
                     onChange={(e) => setNewDayOfWeek(Number(e.target.value))}
-                    className="w-full px-3 py-2 text-xs rounded-lg bg-[#0c1220] border border-[#1f293d] text-slate-200 focus:outline-none focus:border-blue-500"
+                    className="w-full px-3 py-2 text-xs rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-hairline)] text-[var(--ink-primary)] focus:outline-none"
                   >
                     {DAYS.map((d) => (
                       <option key={d.dayIndex} value={d.dayIndex}>
@@ -251,11 +254,11 @@ export function WeeklyGrid() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-400 mb-1">Type</label>
+                  <label className="block text-xs font-medium text-[var(--ink-secondary)] mb-1">Type</label>
                   <select
                     value={newClassType}
                     onChange={(e) => setNewClassType(e.target.value as ClassType)}
-                    className="w-full px-3 py-2 text-xs rounded-lg bg-[#0c1220] border border-[#1f293d] text-slate-200 focus:outline-none focus:border-blue-500"
+                    className="w-full px-3 py-2 text-xs rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-hairline)] text-[var(--ink-primary)] focus:outline-none"
                   >
                     <option value="LECTURE">Lecture</option>
                     <option value="LAB">Lab</option>
@@ -267,53 +270,47 @@ export function WeeklyGrid() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-slate-400 mb-1">
-                    Start Time
-                  </label>
+                  <label className="block text-xs font-medium text-[var(--ink-secondary)] mb-1">Start</label>
                   <input
                     type="time"
                     value={newStartTime}
                     onChange={(e) => setNewStartTime(e.target.value)}
-                    className="w-full px-3 py-2 text-xs rounded-lg bg-[#0c1220] border border-[#1f293d] text-slate-200 focus:outline-none focus:border-blue-500"
+                    className="w-full px-3 py-2 text-xs rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-hairline)] text-[var(--ink-primary)] focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-400 mb-1">
-                    End Time
-                  </label>
+                  <label className="block text-xs font-medium text-[var(--ink-secondary)] mb-1">End</label>
                   <input
                     type="time"
                     value={newEndTime}
                     onChange={(e) => setNewEndTime(e.target.value)}
-                    className="w-full px-3 py-2 text-xs rounded-lg bg-[#0c1220] border border-[#1f293d] text-slate-200 focus:outline-none focus:border-blue-500"
+                    className="w-full px-3 py-2 text-xs rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-hairline)] text-[var(--ink-primary)] focus:outline-none"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-400 mb-1">
-                  Room / Location
-                </label>
+                <label className="block text-xs font-medium text-[var(--ink-secondary)] mb-1">Room</label>
                 <input
                   type="text"
-                  placeholder="e.g. Hall 302, Lab 4"
                   value={newRoom}
                   onChange={(e) => setNewRoom(e.target.value)}
-                  className="w-full px-3 py-2 text-xs rounded-lg bg-[#0c1220] border border-[#1f293d] text-slate-200 focus:outline-none focus:border-blue-500"
+                  placeholder="Hall 101"
+                  className="w-full px-3 py-2 text-xs rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-hairline)] text-[var(--ink-primary)] focus:outline-none"
                 />
               </div>
 
-              <div className="flex items-center justify-end gap-3 pt-3">
+              <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setShowAddModal(false)}
-                  className="px-4 py-2 text-xs font-medium text-slate-400 hover:text-slate-200 transition-colors"
+                  className="px-3.5 py-1.5 text-xs font-medium text-[var(--ink-secondary)] hover:bg-[var(--bg-elevated)] rounded-lg"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white rounded-lg transition-colors shadow-sm"
+                  className="px-4 py-1.5 text-xs font-semibold bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-white rounded-lg"
                 >
                   Save Slot
                 </button>

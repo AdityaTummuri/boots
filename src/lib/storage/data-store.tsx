@@ -14,15 +14,20 @@ import {
   AuditLogEntry,
   ClassOccurrence,
   ClassType,
+  Idea,
+  IdeaColor,
+  IdeaTag,
   Profile,
   Subject,
   SubjectStats,
   Task,
+  ThemeMode,
   TimetableEntry,
   TimetableVersion,
 } from '../types';
 import {
   INITIAL_AUDIT_LOG,
+  INITIAL_IDEAS,
   INITIAL_PROFILE,
   INITIAL_SUBJECTS,
   INITIAL_TASKS,
@@ -41,6 +46,7 @@ interface StudentDataContextType {
   timetableEntries: TimetableEntry[];
   occurrences: ClassOccurrence[];
   tasks: Task[];
+  ideas: Idea[];
   auditLogs: AuditLogEntry[];
   isLoaded: boolean;
   isUsingSupabase: boolean;
@@ -52,6 +58,15 @@ interface StudentDataContextType {
     totalConducted: number;
     overallPercentage: number;
   };
+  theme: ThemeMode;
+  resolvedTheme: 'light' | 'dark';
+  setTheme: (mode: ThemeMode) => void;
+  quickCaptureOpen: boolean;
+  setQuickCaptureOpen: (open: boolean) => void;
+  quickCapturePrefill: string;
+  openQuickCapture: (prefill?: string) => void;
+  toastMessage: string | null;
+  showToast: (msg: string) => void;
   markAttendance: (
     occurrenceId: string,
     status: AttendanceStatus,
@@ -73,6 +88,7 @@ interface StudentDataContextType {
     minimum_attendance_percentage: number;
     warning_margin?: number;
   }) => Promise<Subject>;
+  deleteSubject: (subjectId: string) => Promise<void>;
   addTask: (params: {
     title: string;
     description?: string;
@@ -84,11 +100,29 @@ interface StudentDataContextType {
   }) => Promise<Task>;
   toggleTask: (taskId: string) => Promise<void>;
   deleteTask: (taskId: string) => Promise<void>;
+  addIdea: (params: {
+    content: string;
+    title?: string | null;
+    tag?: IdeaTag;
+    color?: IdeaColor;
+    is_pinned?: boolean;
+    subject_id?: string | null;
+    source?: Idea['source'];
+  }) => Promise<Idea>;
+  updateIdea: (
+    ideaId: string,
+    patch: Partial<Pick<Idea, 'title' | 'content' | 'tag' | 'color' | 'subject_id'>>
+  ) => Promise<void>;
+  togglePinIdea: (ideaId: string) => Promise<void>;
+  toggleArchiveIdea: (ideaId: string) => Promise<void>;
+  deleteIdea: (ideaId: string) => Promise<void>;
+  convertIdeaToTask: (ideaId: string) => Promise<Task | null>;
   addTimetableEntry: (
     entry: Omit<TimetableEntry, 'id' | 'timetable_version_id'>
   ) => Promise<TimetableEntry>;
   deleteTimetableEntry: (entryId: string) => Promise<void>;
   exportDataJson: () => string;
+  importDataJson: (jsonText: string) => { ok: boolean; error?: string };
   resetToDefaults: () => void;
 }
 
@@ -107,9 +141,64 @@ export function StudentDataProvider({ children }: { children: React.ReactNode })
   );
   const [occurrences, setOccurrences] = useState<ClassOccurrence[]>([]);
   const [tasks, setTasks] = useState<Task[]>(INITIAL_TASKS);
+  const [ideas, setIdeas] = useState<Idea[]>(INITIAL_IDEAS);
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>(INITIAL_AUDIT_LOG);
   const [isLoaded, setIsLoaded] = useState(false);
   const [isUsingSupabase, setIsUsingSupabase] = useState(false);
+  const [theme, setThemeState] = useState<ThemeMode>('dark');
+  const [resolvedTheme, setResolvedTheme] = useState<'light' | 'dark'>('dark');
+  const [quickCaptureOpen, setQuickCaptureOpen] = useState(false);
+  const [quickCapturePrefill, setQuickCapturePrefill] = useState('');
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const showToast = useCallback((msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => {
+      setToastMessage((prev) => (prev === msg ? null : prev));
+    }, 2600);
+  }, []);
+
+  const openQuickCapture = useCallback((prefill = '') => {
+    setQuickCapturePrefill(prefill);
+    setQuickCaptureOpen(true);
+  }, []);
+
+  // Theme initialization & system listener
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const saved = localStorage.getItem('boots_theme') as ThemeMode | null;
+    if (saved === 'light' || saved === 'dark' || saved === 'system') {
+      setThemeState(saved);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+
+    const apply = () => {
+      const nextResolved: 'light' | 'dark' =
+        theme === 'system' ? (media.matches ? 'dark' : 'light') : theme;
+      setResolvedTheme(nextResolved);
+      const root = document.documentElement;
+      if (nextResolved === 'dark') {
+        root.classList.add('dark');
+      } else {
+        root.classList.remove('dark');
+      }
+    };
+
+    apply();
+    media.addEventListener('change', apply);
+    return () => media.removeEventListener('change', apply);
+  }, [theme]);
+
+  const setTheme = useCallback((mode: ThemeMode) => {
+    setThemeState(mode);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('boots_theme', mode);
+    }
+  }, []);
 
   const todayDate = useMemo(() => getTodayDateString(), []);
 
@@ -144,6 +233,7 @@ export function StudentDataProvider({ children }: { children: React.ReactNode })
         const storedTimetableEntries = localStorage.getItem(`${STORAGE_KEY_PREFIX}tt_entries`);
         const storedOccurrences = localStorage.getItem(`${STORAGE_KEY_PREFIX}occurrences`);
         const storedTasks = localStorage.getItem(`${STORAGE_KEY_PREFIX}tasks`);
+        const storedIdeas = localStorage.getItem(`${STORAGE_KEY_PREFIX}ideas`);
         const storedAuditLogs = localStorage.getItem(`${STORAGE_KEY_PREFIX}audit_logs`);
 
         if (storedProfile) setProfile(JSON.parse(storedProfile));
@@ -151,6 +241,7 @@ export function StudentDataProvider({ children }: { children: React.ReactNode })
         if (storedTimetableVersion) setTimetableVersion(JSON.parse(storedTimetableVersion));
         if (storedTimetableEntries) setTimetableEntries(JSON.parse(storedTimetableEntries));
         if (storedTasks) setTasks(JSON.parse(storedTasks));
+        if (storedIdeas) setIdeas(JSON.parse(storedIdeas));
         if (storedAuditLogs) setAuditLogs(JSON.parse(storedAuditLogs));
 
         if (storedOccurrences) {
@@ -198,7 +289,8 @@ export function StudentDataProvider({ children }: { children: React.ReactNode })
       newTtEntries = timetableEntries,
       newOccurrences = occurrences,
       newTasks = tasks,
-      newAuditLogs = auditLogs
+      newAuditLogs = auditLogs,
+      newIdeas = ideas
     ) => {
       if (typeof window === 'undefined') return;
       try {
@@ -208,12 +300,13 @@ export function StudentDataProvider({ children }: { children: React.ReactNode })
         localStorage.setItem(`${STORAGE_KEY_PREFIX}tt_entries`, JSON.stringify(newTtEntries));
         localStorage.setItem(`${STORAGE_KEY_PREFIX}occurrences`, JSON.stringify(newOccurrences));
         localStorage.setItem(`${STORAGE_KEY_PREFIX}tasks`, JSON.stringify(newTasks));
+        localStorage.setItem(`${STORAGE_KEY_PREFIX}ideas`, JSON.stringify(newIdeas));
         localStorage.setItem(`${STORAGE_KEY_PREFIX}audit_logs`, JSON.stringify(newAuditLogs));
       } catch (e) {
         console.error('Failed to save to localStorage:', e);
       }
     },
-    [profile, subjects, timetableVersion, timetableEntries, occurrences, tasks, auditLogs]
+    [profile, subjects, timetableVersion, timetableEntries, occurrences, tasks, auditLogs, ideas]
   );
 
   // Compute Deterministic Stats for each subject
@@ -396,6 +489,17 @@ export function StudentDataProvider({ children }: { children: React.ReactNode })
     [profile, subjects, timetableVersion, timetableEntries, occurrences, tasks, auditLogs, saveLocalState]
   );
 
+  // Action: Delete Subject
+  const deleteSubject = useCallback(
+    async (subjectId: string) => {
+      const updated = subjects.filter((s) => s.id !== subjectId);
+      setSubjects(updated);
+      saveLocalState(profile, updated, timetableVersion, timetableEntries, occurrences, tasks, auditLogs, ideas);
+      showToast('Subject removed');
+    },
+    [profile, subjects, timetableVersion, timetableEntries, occurrences, tasks, auditLogs, ideas, saveLocalState, showToast]
+  );
+
   // Action: Task Management
   const addTask = useCallback(
     async (params: {
@@ -457,6 +561,135 @@ export function StudentDataProvider({ children }: { children: React.ReactNode })
     [tasks, profile, subjects, timetableVersion, timetableEntries, occurrences, auditLogs, saveLocalState]
   );
 
+  // Action: Instant Idea Taker Management
+  const addIdea = useCallback(
+    async (params: {
+      content: string;
+      title?: string | null;
+      tag?: IdeaTag;
+      color?: IdeaColor;
+      is_pinned?: boolean;
+      subject_id?: string | null;
+      source?: Idea['source'];
+    }): Promise<Idea> => {
+      const now = new Date().toISOString();
+      const newIdea: Idea = {
+        id: `idea-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+        title: params.title?.trim() || null,
+        content: params.content.trim(),
+        tag: params.tag ?? 'RANDOM',
+        color: params.color ?? 'default',
+        is_pinned: params.is_pinned ?? false,
+        is_archived: false,
+        subject_id: params.subject_id ?? null,
+        converted_task_id: null,
+        source: params.source ?? 'QUICK_CAPTURE',
+        created_at: now,
+        updated_at: now,
+      };
+      const updated = [newIdea, ...ideas];
+      setIdeas(updated);
+      saveLocalState(profile, subjects, timetableVersion, timetableEntries, occurrences, tasks, auditLogs, updated);
+      showToast('Idea captured');
+      return newIdea;
+    },
+    [ideas, profile, subjects, timetableVersion, timetableEntries, occurrences, tasks, auditLogs, saveLocalState, showToast]
+  );
+
+  const updateIdea = useCallback(
+    async (
+      ideaId: string,
+      patch: Partial<Pick<Idea, 'title' | 'content' | 'tag' | 'color' | 'subject_id'>>
+    ) => {
+      const updated = ideas.map((idea) =>
+        idea.id === ideaId
+          ? { ...idea, ...patch, updated_at: new Date().toISOString() }
+          : idea
+      );
+      setIdeas(updated);
+      saveLocalState(profile, subjects, timetableVersion, timetableEntries, occurrences, tasks, auditLogs, updated);
+    },
+    [ideas, profile, subjects, timetableVersion, timetableEntries, occurrences, tasks, auditLogs, saveLocalState]
+  );
+
+  const togglePinIdea = useCallback(
+    async (ideaId: string) => {
+      const updated = ideas.map((idea) =>
+        idea.id === ideaId
+          ? { ...idea, is_pinned: !idea.is_pinned, updated_at: new Date().toISOString() }
+          : idea
+      );
+      setIdeas(updated);
+      saveLocalState(profile, subjects, timetableVersion, timetableEntries, occurrences, tasks, auditLogs, updated);
+    },
+    [ideas, profile, subjects, timetableVersion, timetableEntries, occurrences, tasks, auditLogs, saveLocalState]
+  );
+
+  const toggleArchiveIdea = useCallback(
+    async (ideaId: string) => {
+      const updated = ideas.map((idea) =>
+        idea.id === ideaId
+          ? { ...idea, is_archived: !idea.is_archived, updated_at: new Date().toISOString() }
+          : idea
+      );
+      setIdeas(updated);
+      saveLocalState(profile, subjects, timetableVersion, timetableEntries, occurrences, tasks, auditLogs, updated);
+    },
+    [ideas, profile, subjects, timetableVersion, timetableEntries, occurrences, tasks, auditLogs, saveLocalState]
+  );
+
+  const deleteIdea = useCallback(
+    async (ideaId: string) => {
+      const updated = ideas.filter((idea) => idea.id !== ideaId);
+      setIdeas(updated);
+      saveLocalState(profile, subjects, timetableVersion, timetableEntries, occurrences, tasks, auditLogs, updated);
+      showToast('Idea deleted');
+    },
+    [ideas, profile, subjects, timetableVersion, timetableEntries, occurrences, tasks, auditLogs, saveLocalState, showToast]
+  );
+
+  const convertIdeaToTask = useCallback(
+    async (ideaId: string): Promise<Task | null> => {
+      const target = ideas.find((i) => i.id === ideaId);
+      if (!target) return null;
+
+      const newTask: Task = {
+        id: `tsk-${Date.now()}`,
+        user_id: profile.id,
+        title: target.title || target.content.slice(0, 72),
+        description: target.title ? target.content : undefined,
+        subject_id: target.subject_id ?? null,
+        priority: 'MEDIUM',
+        category: target.tag === 'STUDY' ? 'ACADEMIC' : 'PERSONAL',
+        status: 'TODO',
+        created_at: new Date().toISOString(),
+      };
+
+      const updatedTasks = [newTask, ...tasks];
+      const updatedIdeas = ideas.map((i) =>
+        i.id === ideaId
+          ? { ...i, converted_task_id: newTask.id, updated_at: new Date().toISOString() }
+          : i
+      );
+
+      setTasks(updatedTasks);
+      setIdeas(updatedIdeas);
+      saveLocalState(
+        profile,
+        subjects,
+        timetableVersion,
+        timetableEntries,
+        occurrences,
+        updatedTasks,
+        auditLogs,
+        updatedIdeas
+      );
+      showToast('Converted idea to task');
+      return newTask;
+    },
+    [ideas, tasks, profile, subjects, timetableVersion, timetableEntries, occurrences, auditLogs, saveLocalState, showToast]
+  );
+
   // Action: Timetable Entry Management
   const addTimetableEntry = useCallback(
     async (
@@ -487,18 +720,55 @@ export function StudentDataProvider({ children }: { children: React.ReactNode })
   // Action: Export JSON
   const exportDataJson = useCallback(() => {
     const backup = {
+      appName: 'Boots',
       profile,
       subjects,
       timetableVersion,
       timetableEntries,
       occurrences,
       tasks,
+      ideas,
       auditLogs,
       exportedAt: new Date().toISOString(),
-      schemaVersion: '1.0.0',
+      schemaVersion: '2.0.0',
     };
     return JSON.stringify(backup, null, 2);
-  }, [profile, subjects, timetableVersion, timetableEntries, occurrences, tasks, auditLogs]);
+  }, [profile, subjects, timetableVersion, timetableEntries, occurrences, tasks, ideas, auditLogs]);
+
+  // Action: Import JSON Backup
+  const importDataJson = useCallback(
+    (jsonText: string): { ok: boolean; error?: string } => {
+      try {
+        const parsed = JSON.parse(jsonText);
+        if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.subjects)) {
+          return { ok: false, error: 'Invalid backup format: missing subjects array.' };
+        }
+        const nextProfile = parsed.profile || profile;
+        const nextSubjects = parsed.subjects || subjects;
+        const nextTtVersion = parsed.timetableVersion ?? timetableVersion;
+        const nextTtEntries = Array.isArray(parsed.timetableEntries) ? parsed.timetableEntries : timetableEntries;
+        const nextOccs = Array.isArray(parsed.occurrences) ? parsed.occurrences : occurrences;
+        const nextTasks = Array.isArray(parsed.tasks) ? parsed.tasks : tasks;
+        const nextIdeas = Array.isArray(parsed.ideas) ? parsed.ideas : ideas;
+        const nextLogs = Array.isArray(parsed.auditLogs) ? parsed.auditLogs : auditLogs;
+
+        setProfile(nextProfile);
+        setSubjects(nextSubjects);
+        setTimetableVersion(nextTtVersion);
+        setTimetableEntries(nextTtEntries);
+        setOccurrences(nextOccs);
+        setTasks(nextTasks);
+        setIdeas(nextIdeas);
+        setAuditLogs(nextLogs);
+        saveLocalState(nextProfile, nextSubjects, nextTtVersion, nextTtEntries, nextOccs, nextTasks, nextLogs, nextIdeas);
+        showToast('Backup restored');
+        return { ok: true };
+      } catch {
+        return { ok: false, error: 'Could not parse JSON file.' };
+      }
+    },
+    [profile, subjects, timetableVersion, timetableEntries, occurrences, tasks, ideas, auditLogs, saveLocalState, showToast]
+  );
 
   // Action: Reset Data
   const resetToDefaults = useCallback(() => {
@@ -510,8 +780,10 @@ export function StudentDataProvider({ children }: { children: React.ReactNode })
     const occs = generateInitialOccurrences();
     setOccurrences(occs);
     setTasks(INITIAL_TASKS);
+    setIdeas(INITIAL_IDEAS);
     setAuditLogs(INITIAL_AUDIT_LOG);
-  }, []);
+    showToast('Reset to defaults');
+  }, [showToast]);
 
   const value = useMemo(
     () => ({
@@ -521,6 +793,7 @@ export function StudentDataProvider({ children }: { children: React.ReactNode })
       timetableEntries,
       occurrences,
       tasks,
+      ideas,
       auditLogs,
       isLoaded,
       isUsingSupabase,
@@ -528,16 +801,33 @@ export function StudentDataProvider({ children }: { children: React.ReactNode })
       todayOccurrences,
       subjectStats,
       overallStats,
+      theme,
+      resolvedTheme,
+      setTheme,
+      quickCaptureOpen,
+      setQuickCaptureOpen,
+      quickCapturePrefill,
+      openQuickCapture,
+      toastMessage,
+      showToast,
       markAttendance,
       addExtraClass,
       updateProfileThreshold,
       addSubject,
+      deleteSubject,
       addTask,
       toggleTask,
       deleteTask,
+      addIdea,
+      updateIdea,
+      togglePinIdea,
+      toggleArchiveIdea,
+      deleteIdea,
+      convertIdeaToTask,
       addTimetableEntry,
       deleteTimetableEntry,
       exportDataJson,
+      importDataJson,
       resetToDefaults,
     }),
     [
@@ -547,6 +837,7 @@ export function StudentDataProvider({ children }: { children: React.ReactNode })
       timetableEntries,
       occurrences,
       tasks,
+      ideas,
       auditLogs,
       isLoaded,
       isUsingSupabase,
@@ -554,16 +845,32 @@ export function StudentDataProvider({ children }: { children: React.ReactNode })
       todayOccurrences,
       subjectStats,
       overallStats,
+      theme,
+      resolvedTheme,
+      setTheme,
+      quickCaptureOpen,
+      quickCapturePrefill,
+      openQuickCapture,
+      toastMessage,
+      showToast,
       markAttendance,
       addExtraClass,
       updateProfileThreshold,
       addSubject,
+      deleteSubject,
       addTask,
       toggleTask,
       deleteTask,
+      addIdea,
+      updateIdea,
+      togglePinIdea,
+      toggleArchiveIdea,
+      deleteIdea,
+      convertIdeaToTask,
       addTimetableEntry,
       deleteTimetableEntry,
       exportDataJson,
+      importDataJson,
       resetToDefaults,
     ]
   );

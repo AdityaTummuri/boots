@@ -1,14 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
-  <rect width="512" height="512" rx="128" fill="#0f172a"/>
-  <circle cx="256" cy="256" r="180" fill="url(#grad)" opacity="0.15"/>
-  <path d="M256 128L80 224L256 320L432 224L256 128Z" fill="url(#grad)"/>
-  <path d="M144 260V340C144 380 256 416 256 416C256 416 368 380 368 340V260" stroke="#60a5fa" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="432" cy="240" r="12" fill="#93c5fd"/>
-  <path d="M432 252V352" stroke="#93c5fd" stroke-width="12" stroke-linecap="round"/>
-  <defs>
-    <linearGradient id="grad" x1="80" y1="128" x2="432" y2="416" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#3b82f6"/>
-      <stop offset="1" stop-color="#8b5cf6"/>
-    </linearGradient>
-  </defs>
+  <rect width="512" height="512" rx="112" fill="#111315"/>
+  <rect x="24" y="24" width="464" height="464" rx="92" stroke="#272A30" stroke-width="4"/>
+  <path d="M144 316L208 196L268 272L368 156" stroke="#14B8A6" stroke-width="32" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="368" cy="156" r="24" fill="#F59E0B"/>
+  <circle cx="144" cy="316" r="16" fill="#14B8A6"/>
+  <path d="M144 368H368" stroke="#3F3F46" stroke-width="16" stroke-linecap="round"/>
 </svg>

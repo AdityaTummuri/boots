@@ -1,11 +1,12 @@
 {
-  "name": "Personal AI Student Companion",
-  "short_name": "Companion",
-  "description": "Deterministic Attendance Engine, Timetable Intelligence & Academic Management",
+  "name": "Boots — Academic & Idea OS",
+  "short_name": "Boots",
+  "description": "Instant idea capture, deterministic attendance engine, timetable & Android widgets",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#090d16",
-  "theme_color": "#2563eb",
+  "background_color": "#0B0C0E",
+  "theme_color": "#0F766E",
+  "orientation": "portrait-primary",
   "icons": [
     {
       "src": "/icon.svg",
@@ -13,5 +14,44 @@
       "type": "image/svg+xml",
       "purpose": "any maskable"
     }
-  ]
+  ],
+  "shortcuts": [
+    {
+      "name": "Capture Idea",
+      "short_name": "New Idea",
+      "description": "Jot down an instant idea before you forget",
+      "url": "/?capture=idea",
+      "icons": [{ "src": "/icon.svg", "sizes": "any" }]
+    },
+    {
+      "name": "Idea Vault",
+      "short_name": "Ideas",
+      "description": "Browse and organize captured ideas",
+      "url": "/ideas",
+      "icons": [{ "src": "/icon.svg", "sizes": "any" }]
+    },
+    {
+      "name": "Attendance",
+      "short_name": "Attendance",
+      "description": "Check attendance health and simulator",
+      "url": "/attendance",
+      "icons": [{ "src": "/icon.svg", "sizes": "any" }]
+    },
+    {
+      "name": "Android Widgets",
+      "short_name": "Widgets",
+      "description": "Preview and export Android home widgets",
+      "url": "/widgets",
+      "icons": [{ "src": "/icon.svg", "sizes": "any" }]
+    }
+  ],
+  "share_target": {
+    "action": "/",
+    "method": "GET",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url"
+    }
+  }
 }

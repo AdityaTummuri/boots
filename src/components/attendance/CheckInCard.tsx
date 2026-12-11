@@ -8,7 +8,6 @@ import {
   Clock,
   MapPin,
   AlertCircle,
-  HelpCircle,
 } from 'lucide-react';
 import { AttendanceStatus, ClassOccurrence } from '@/lib/types';
 import { useStudentData } from '@/lib/storage/data-store';
@@ -18,7 +17,7 @@ interface CheckInCardProps {
 }
 
 export function CheckInCard({ occurrence }: CheckInCardProps) {
-  const { markAttendance, subjects } = useStudentData();
+  const { markAttendance, subjects, showToast } = useStudentData();
   const [showCorrectionModal, setShowCorrectionModal] = useState(false);
   const [pendingNewStatus, setPendingNewStatus] = useState<AttendanceStatus | null>(null);
   const [correctionReason, setCorrectionReason] = useState('');
@@ -28,26 +27,29 @@ export function CheckInCard({ occurrence }: CheckInCardProps) {
     occurrence.subject || subjects.find((s) => s.id === occurrence.subject_id);
 
   const handleStatusClick = async (newStatus: AttendanceStatus) => {
-    // If clicking the current status, no-op
     if (occurrence.status === newStatus) return;
 
-    // If it was already marked (not PENDING), prompt for correction reason
     if (occurrence.status !== 'PENDING') {
       setPendingNewStatus(newStatus);
       setShowCorrectionModal(true);
       return;
     }
 
-    // Direct mark
     setIsSubmitting(true);
     await markAttendance(occurrence.id, newStatus);
+    showToast(`Marked ${subject?.subject_code || 'class'} as ${newStatus.toLowerCase()}`);
     setIsSubmitting(false);
   };
 
   const confirmCorrection = async () => {
     if (!pendingNewStatus) return;
     setIsSubmitting(true);
-    await markAttendance(occurrence.id, pendingNewStatus, correctionReason || 'User correction');
+    await markAttendance(
+      occurrence.id,
+      pendingNewStatus,
+      correctionReason || 'User correction'
+    );
+    showToast(`Updated ${subject?.subject_code || 'class'} to ${pendingNewStatus.toLowerCase()}`);
     setIsSubmitting(false);
     setShowCorrectionModal(false);
     setCorrectionReason('');
@@ -58,32 +60,32 @@ export function CheckInCard({ occurrence }: CheckInCardProps) {
     switch (occurrence.status) {
       case 'PRESENT':
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/20">
-            <Check className="w-3.5 h-3.5" /> Present
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/12 text-emerald-700 dark:text-emerald-400">
+            <Check className="w-3 h-3" /> Present
           </span>
         );
       case 'ABSENT':
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-500/15 text-rose-400 border border-rose-500/20">
-            <X className="w-3.5 h-3.5" /> Absent
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-500/12 text-rose-700 dark:text-rose-400">
+            <X className="w-3 h-3" /> Absent
           </span>
         );
       case 'CANCELLED':
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-500/15 text-slate-400 border border-slate-500/20">
-            <MinusCircle className="w-3.5 h-3.5" /> Cancelled
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--bg-elevated)] text-[var(--ink-muted)]">
+            <MinusCircle className="w-3 h-3" /> Cancelled
           </span>
         );
       case 'RESCHEDULED':
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-500/15 text-blue-400 border border-blue-500/20">
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-teal-500/12 text-teal-700 dark:text-teal-400">
             Rescheduled
           </span>
         );
       default:
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-400 border border-amber-500/20">
-            <Clock className="w-3.5 h-3.5" /> Pending Check-in
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/12 text-amber-700 dark:text-amber-400">
+            <Clock className="w-3 h-3" /> Pending
           </span>
         );
     }
@@ -91,116 +93,113 @@ export function CheckInCard({ occurrence }: CheckInCardProps) {
 
   return (
     <>
-      <div className="bg-[#111827] border border-[#1f293d] hover:border-slate-700/80 rounded-xl p-4 transition-all duration-200">
-        <div className="flex items-start justify-between gap-3 mb-3">
-          <div>
+      <div className="bg-[var(--bg-surface)] border border-[var(--border-hairline)] hover:border-[var(--border-strong)] rounded-xl p-4 transition-colors">
+        <div className="flex items-start justify-between gap-2 mb-3">
+          <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <span className="text-xs font-bold px-2 py-0.5 rounded bg-blue-500/15 text-blue-400 border border-blue-500/20">
+              <span className="text-[11px] font-mono font-bold px-1.5 py-0.5 rounded bg-[var(--bg-elevated)] text-[var(--accent-primary)] border border-[var(--border-hairline)] shrink-0">
                 {subject?.subject_code || 'CLASS'}
               </span>
-              <h3 className="font-semibold text-sm text-slate-100 line-clamp-1">
+              <h3 className="font-semibold text-sm text-[var(--ink-primary)] truncate">
                 {subject?.name || 'Class Session'}
               </h3>
             </div>
-            <div className="flex items-center gap-3 mt-1.5 text-xs text-slate-400">
-              <span className="flex items-center gap-1">
-                <Clock className="w-3.5 h-3.5 text-slate-500" />
-                {occurrence.start_time} - {occurrence.end_time}
+            <div className="flex items-center gap-3 mt-1.5 text-xs text-[var(--ink-muted)]">
+              <span className="flex items-center gap-1 font-mono tabular-nums">
+                <Clock className="w-3 h-3" />
+                {occurrence.start_time}–{occurrence.end_time}
               </span>
               {occurrence.notes && (
-                <span className="flex items-center gap-1 text-slate-400 truncate max-w-[180px]">
-                  <MapPin className="w-3.5 h-3.5 text-slate-500" />
+                <span className="flex items-center gap-1 truncate max-w-[160px]">
+                  <MapPin className="w-3 h-3 shrink-0" />
                   {occurrence.notes}
                 </span>
               )}
             </div>
           </div>
-          <div>{getStatusBadge()}</div>
+          <div className="shrink-0">{getStatusBadge()}</div>
         </div>
 
-        {/* Quick Action Buttons */}
-        <div className="grid grid-cols-3 gap-2 pt-2 border-t border-[#1f293d]/80">
+        <div className="grid grid-cols-3 gap-1.5 pt-2.5 border-t border-[var(--border-hairline)]">
           <button
             type="button"
             disabled={isSubmitting}
             onClick={() => handleStatusClick('PRESENT')}
-            className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-medium transition-all ${
+            className={`flex items-center justify-center gap-1 py-1.5 px-2 rounded-lg text-xs font-medium transition-colors ${
               occurrence.status === 'PRESENT'
-                ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-600/30 font-semibold'
-                : 'bg-[#182234] text-slate-300 hover:bg-emerald-600/20 hover:text-emerald-300'
+                ? 'bg-emerald-600 text-white font-semibold'
+                : 'bg-[var(--bg-elevated)] text-[var(--ink-secondary)] hover:text-emerald-600 dark:hover:text-emerald-400'
             }`}
           >
-            <Check className="w-4 h-4" /> Present
+            <Check className="w-3.5 h-3.5" /> Present
           </button>
 
           <button
             type="button"
             disabled={isSubmitting}
             onClick={() => handleStatusClick('ABSENT')}
-            className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-medium transition-all ${
+            className={`flex items-center justify-center gap-1 py-1.5 px-2 rounded-lg text-xs font-medium transition-colors ${
               occurrence.status === 'ABSENT'
-                ? 'bg-rose-600 text-white shadow-sm shadow-rose-600/30 font-semibold'
-                : 'bg-[#182234] text-slate-300 hover:bg-rose-600/20 hover:text-rose-300'
+                ? 'bg-rose-600 text-white font-semibold'
+                : 'bg-[var(--bg-elevated)] text-[var(--ink-secondary)] hover:text-rose-600 dark:hover:text-rose-400'
             }`}
           >
-            <X className="w-4 h-4" /> Absent
+            <X className="w-3.5 h-3.5" /> Absent
           </button>
 
           <button
             type="button"
             disabled={isSubmitting}
             onClick={() => handleStatusClick('CANCELLED')}
-            className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-medium transition-all ${
+            className={`flex items-center justify-center gap-1 py-1.5 px-2 rounded-lg text-xs font-medium transition-colors ${
               occurrence.status === 'CANCELLED'
-                ? 'bg-slate-600 text-white shadow-sm font-semibold'
-                : 'bg-[#182234] text-slate-400 hover:bg-slate-700/50 hover:text-slate-200'
+                ? 'bg-zinc-600 text-white font-semibold'
+                : 'bg-[var(--bg-elevated)] text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
             }`}
           >
-            <MinusCircle className="w-4 h-4" /> Cancelled
+            <MinusCircle className="w-3.5 h-3.5" /> Cancelled
           </button>
         </div>
       </div>
 
-      {/* Correction Modal */}
       {showCorrectionModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-in fade-in duration-150">
-          <div className="bg-[#111827] border border-[#1f293d] rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
-            <div className="flex items-center gap-3 text-amber-400">
-              <AlertCircle className="w-6 h-6 shrink-0" />
-              <h4 className="font-semibold text-base text-slate-100">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-[2px]">
+          <div className="bg-[var(--bg-surface)] border border-[var(--border-strong)] rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4">
+            <div className="flex items-center gap-2.5 text-[var(--accent-amber)]">
+              <AlertCircle className="w-5 h-5 shrink-0" />
+              <h4 className="font-semibold text-sm text-[var(--ink-primary)]">
                 Attendance Correction
               </h4>
             </div>
 
-            <p className="text-xs text-slate-300 leading-relaxed">
-              You are updating an already submitted record for{' '}
-              <strong className="text-white">{subject?.name}</strong> from{' '}
-              <span className="font-semibold text-slate-200">{occurrence.status}</span> to{' '}
-              <span className="font-semibold text-blue-400">{pendingNewStatus}</span>. This
-              action is recorded in the audit log.
+            <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
+              Updating <strong className="text-[var(--ink-primary)]">{subject?.name}</strong> from{' '}
+              <span className="font-semibold">{occurrence.status}</span> to{' '}
+              <span className="font-semibold text-[var(--accent-primary)]">{pendingNewStatus}</span>. This
+              change is recorded in the audit log.
             </p>
 
             <div>
-              <label className="block text-xs font-medium text-slate-400 mb-1.5">
-                Reason for correction (Optional)
+              <label className="block text-xs font-medium text-[var(--ink-secondary)] mb-1.5">
+                Reason (Optional)
               </label>
               <input
                 type="text"
-                placeholder="e.g. Teacher marked wrongly, proxy corrected, duty leave"
+                placeholder="e.g. Marked wrongly, duty leave"
                 value={correctionReason}
                 onChange={(e) => setCorrectionReason(e.target.value)}
-                className="w-full px-3 py-2 text-xs rounded-lg bg-[#0c1220] border border-[#1f293d] text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500"
+                className="w-full px-3 py-2 text-xs rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-hairline)] text-[var(--ink-primary)] focus:outline-none focus:border-[var(--accent-primary)]"
               />
             </div>
 
-            <div className="flex items-center justify-end gap-3 pt-2">
+            <div className="flex items-center justify-end gap-2 pt-1">
               <button
                 type="button"
                 onClick={() => {
                   setShowCorrectionModal(false);
                   setPendingNewStatus(null);
                 }}
-                className="px-4 py-2 text-xs font-medium text-slate-400 hover:text-slate-200 hover:bg-slate-800 rounded-lg transition-colors"
+                className="px-3.5 py-1.5 text-xs font-medium text-[var(--ink-secondary)] hover:bg-[var(--bg-elevated)] rounded-lg"
               >
                 Cancel
               </button>
@@ -208,9 +207,9 @@ export function CheckInCard({ occurrence }: CheckInCardProps) {
                 type="button"
                 onClick={confirmCorrection}
                 disabled={isSubmitting}
-                className="px-4 py-2 text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white rounded-lg shadow-sm transition-colors"
+                className="px-3.5 py-1.5 text-xs font-semibold bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-white rounded-lg"
               >
-                Confirm Correction
+                Confirm
               </button>
             </div>
           </div>

@@ -203,3 +203,25 @@ export interface AttendanceSimulationResult {
   classesToRecoverIfBelow: number;
   assumptions: string[];
 }
+
+// Instant Idea Taker Types
+export type IdeaTag = 'PROJECT' | 'STUDY' | 'BUILD' | 'RANDOM' | 'REMINDER';
+
+export type IdeaColor = 'default' | 'teal' | 'amber' | 'rose' | 'indigo';
+
+export interface Idea {
+  id: string;
+  content: string;
+  title?: string | null;
+  tag: IdeaTag;
+  color: IdeaColor;
+  is_pinned: boolean;
+  is_archived: boolean;
+  subject_id?: string | null;
+  converted_task_id?: string | null;
+  source: 'QUICK_CAPTURE' | 'VOICE' | 'SHARE_TARGET' | 'WIDGET';
+  created_at: string;
+  updated_at: string;
+}
+
+export type ThemeMode = 'light' | 'dark' | 'system';
