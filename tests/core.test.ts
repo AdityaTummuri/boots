@@ -3,6 +3,7 @@ import { Data, emptyData, merge, parseData } from '@/lib/model';
 import { fmtPct, nextClass, project, sessionsOn, statsFor, subjectStats, toDate, unmarkedBefore } from '@/lib/schedule';
 import { normalize, parseText, parseTime } from '@/lib/import';
 import { applyTimetable } from '@/lib/timetable';
+import { newer } from '@/lib/native';
 
 // 2026-12-07 is a Monday.
 function base(): Data {
@@ -120,5 +121,14 @@ describe('sync', () => {
     expect(parseData({ v: 2 })).toBeNull();
     expect(parseData(null)).toBeNull();
     expect(parseData(JSON.parse(JSON.stringify(base())))).toEqual(base());
+  });
+});
+
+describe('updates', () => {
+  it('compares versions by number', () => {
+    expect(newer('1.10.0', '1.9.2')).toBe(true);
+    expect(newer('v1.3.0', '1.2.0')).toBe(true);
+    expect(newer('1.2.0', '1.2.0')).toBe(false);
+    expect(newer('1.2', '1.2.1')).toBe(false);
   });
 });

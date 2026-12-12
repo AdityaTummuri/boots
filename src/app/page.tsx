@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { CatchUp, ClassRow, classesLeft, ExtraClass, MarkButtons } from '@/components/classes';
 import { TaskRow } from '@/components/tasks';
 import { plural } from '@/components/ui';
+import { UpdateBanner } from '@/components/update';
 import { live } from '@/lib/model';
 import { hasClasses } from '@/lib/native';
 import { addDays, fmtPct, fmtTime, midDate, minFor, nextClass, overall, Session, sessionsOn, statsFor, subjectStats, tally, toDate, unmarkedBefore, ymd } from '@/lib/schedule';
@@ -53,6 +54,7 @@ export default function Today() {
         </div>
         <Link className="icon set" href="/settings" aria-label="Settings"><Settings size={23} /></Link>
       </header>
+      <UpdateBanner />
       <div className="split">
         <div>
           {!any && !list.length ? (

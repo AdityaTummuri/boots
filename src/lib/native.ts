@@ -5,7 +5,7 @@ import { addDays, fmtPct, fmtTime, overall, sessionsOn, toDate, ymd } from './sc
 
 export const isApp = () => Capacitor.isNativePlatform();
 
-interface WidgetPlugin { update(o: { json: string }): Promise<void>; setDark(o: { dark: boolean }): Promise<void> }
+interface WidgetPlugin { update(o: { json: string }): Promise<void>; setDark(o: { dark: boolean }): Promise<void>; open(o: { url: string }): Promise<void> }
 const Widgets = registerPlugin<WidgetPlugin>('BootsWidgets');
 
 /** Gives the home-screen widgets two weeks of classes, so they stay right while the app is closed. */
@@ -86,3 +86,48 @@ export async function setStatusBar(dark: boolean) {
 }
 
 export const hasClasses = (d: Data) => live(d.slots).some((s) => !s.until);
+
+// ---------- updates ----------
+export interface Update { current: string; latest: string; apk: string }
+const RELEASES = 'https://api.github.com/repos/AdityaTummuri/boots/releases/latest';
+const UPDATE_KEY = 'boots.update';
+
+/** 1.10.0 is newer than 1.9.2. */
+export function newer(a: string, b: string) {
+  const x = a.replace(/^v/, '').split('.').map(Number), y = b.replace(/^v/, '').split('.').map(Number);
+  for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
+  return false;
+}
+
+let pending: Promise<Update | null> | null = null;
+
+/** Asks GitHub for the latest release, at most twice a day unless `force`. Null when up to date. */
+export function checkUpdate(force = false): Promise<Update | null> {
+  if (!isApp()) return Promise.resolve(null);
+  if (pending && !force) return pending;
+  return (pending = (async () => {
+    const { App } = await import('@capacitor/app');
+    const current = (await App.getInfo()).version;
+    let saved: { at: number; latest: string; apk: string } | null = null;
+    try { saved = JSON.parse(localStorage.getItem(UPDATE_KEY) ?? 'null'); } catch { /* check again */ }
+    if (force || !saved || Date.now() - saved.at > 12 * 3600_000) {
+      const res = await fetch(RELEASES, { headers: { accept: 'application/vnd.github+json' } });
+      if (!res.ok) throw new Error('Couldn’t reach GitHub.');
+      const r = await res.json();
+      const apk = (r.assets ?? []).find((a: { name: string }) => a.name.endsWith('.apk'))?.browser_download_url;
+      if (!apk) return null;
+      saved = { at: Date.now(), latest: String(r.tag_name).replace(/^v/, ''), apk };
+      localStorage.setItem(UPDATE_KEY, JSON.stringify(saved));
+    }
+    return newer(saved.latest, current) ? { current, latest: saved.latest, apk: saved.apk } : null;
+  })().catch((e) => { pending = null; throw e; }));
+}
+
+export async function appVersion() {
+  if (!isApp()) return null;
+  const { App } = await import('@capacitor/app');
+  return (await App.getInfo()).version;
+}
+
+/** Downloads the new APK in the phone's browser; tapping the download installs it. */
+export const openUpdate = (u: Update) => Widgets.open({ url: u.apk });

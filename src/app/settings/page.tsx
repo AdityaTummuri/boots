@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { Field, Seg } from '@/components/ui';
+import { UpdateSettings } from '@/components/update';
 import { merge, parseData } from '@/lib/model';
 import { askNotifications, isApp, saveFile } from '@/lib/native';
 import { ymd } from '@/lib/schedule';
@@ -57,6 +58,8 @@ export default function SettingsPage() {
           <input className="in" type="password" autoComplete="off" value={prefs.geminiKey} onChange={(e) => setPrefs({ geminiKey: e.target.value.trim() })} />
         </Field>
       </section>
+
+      <UpdateSettings />
 
       <section>
         <h2>Your data</h2>

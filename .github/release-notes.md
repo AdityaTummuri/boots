@@ -1,6 +1,8 @@
 **Install:** download `boots.apk` below on your Android phone and open it. Updates install over the old version and keep your data.
 
-If you installed a test build from before v1.0.0, save a backup in Settings, uninstall it, install this one, and restore the backup. You only need to do this once.
+From now on, Boots tells you when a new version is out: tap **Update** on the Today screen.
+
+If you installed v1.1.0 or an earlier build, save a backup in Settings, uninstall it, install this one, and restore the backup. You only need to do this once.
 
 ### What's in Boots
 - **Timetable from a photo:** Boots reads a picture or PDF of your timetable and sets up your classes. You can also paste it as text or add classes by hand.

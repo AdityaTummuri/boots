@@ -83,7 +83,7 @@ flowchart LR
 2. Open it and allow installing from that source.
 3. Long-press your home screen → **Widgets** → **Boots** to add the widgets.
 
-Updates install over the old version and keep your data.
+When a new version is out, Boots shows **Update** on the Today screen (or use **Settings → Check for updates**). Updates install over the old version and keep your data.
 
 On a laptop, or an iPhone, you can use Boots in the browser instead. In Chrome, choose **Install** to add it like an app.
 
