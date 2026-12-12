@@ -12,7 +12,7 @@
 ![Next.js](https://img.shields.io/badge/Next.js-15-191a17?style=flat-square&logo=nextdotjs&logoColor=f5c518)
 ![License](https://img.shields.io/badge/license-MIT-191a17?style=flat-square)
 
-**[Download the Android app](#install-on-android)** · **[How it works](#how-it-works)** · **[Run it yourself](#development)**
+**[Download the Android app](https://github.com/AdityaTummuri/boots/releases/latest)** · **[How it works](#how-it-works)** · **[Run it yourself](#development)**
 
 <br>
 
@@ -79,18 +79,11 @@ flowchart LR
 
 ## Install on Android
 
-1. Open **[Actions → Build Android app](https://github.com/AdityaTummuri/boots/actions/workflows/build-android.yml)** and choose the latest successful run.
-2. Download **`boots-android-apk`** from **Artifacts** and unzip it.
-3. Open the `.apk` on your phone and allow installing from that source.
-4. Long-press your home screen → **Widgets** → **Boots** to add the widgets.
+1. Open the **[latest release](https://github.com/AdityaTummuri/boots/releases/latest)** on your phone and download **`boots.apk`**.
+2. Open it and allow installing from that source.
+3. Long-press your home screen → **Widgets** → **Boots** to add the widgets.
 
-> [!IMPORTANT]
-> Android only installs an update signed with the same key as the version already installed. Until a signing key is set up, each new APK has to be installed fresh, and uninstalling erases your data. Save a backup from **Settings** first. To set up a fixed key, add these repository secrets once:
->
-> | Secret | Value |
-> | :--- | :--- |
-> | `BOOTS_KEYSTORE_BASE64` | the keystore file, base64 encoded (key alias `boots`) |
-> | `BOOTS_KEYSTORE_PASSWORD` | its password |
+Updates install over the old version and keep your data.
 
 On a laptop, or an iPhone, you can use Boots in the browser instead. In Chrome, choose **Install** to add it like an app.
 
@@ -125,6 +118,8 @@ npm test           # attendance math, timetable, import and sync tests
 npm run build      # static site in out/
 npm run android    # build, then copy into the Android project
 ```
+
+To publish a release, push a version tag such as `git tag v1.1.0 && git push origin v1.1.0`. GitHub builds the signed APK and attaches it to a new release. Signing uses the `BOOTS_KEYSTORE_BASE64` and `BOOTS_KEYSTORE_PASSWORD` repository secrets (key alias `boots`); keep the original keystore safe, because Android only installs updates signed with the same key.
 
 <details>
 <summary><b>Where things are</b></summary>
