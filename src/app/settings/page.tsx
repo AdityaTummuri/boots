@@ -1,7 +1,9 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import { TermEnd } from '@/components/term-end';
 import { Field, Seg } from '@/components/ui';
 import { UpdateSettings } from '@/components/update';
+import { APP } from '@/lib/brand';
 import { merge, parseData } from '@/lib/model';
 import { askNotifications, isApp, saveFile } from '@/lib/native';
 import { ymd } from '@/lib/schedule';
@@ -20,7 +22,7 @@ export default function SettingsPage() {
     if (!f) return;
     let d = null;
     try { d = parseData(JSON.parse(await f.text())); } catch { /* not JSON */ }
-    if (!d) return toast('That isn’t a Boots backup.');
+    if (!d) return toast(`That isn’t a ${APP} backup.`);
     commit(merge(getState().data, d));
     toast('Backup restored');
   }
@@ -33,6 +35,7 @@ export default function SettingsPage() {
         <Field label="Minimum attendance (%)" hint={!minOk && <span className="bad">Enter a number from 1 to 100.</span>}>
           <input className="in" inputMode="decimal" value={min} onChange={(e) => { setMin(e.target.value); const n = Number(e.target.value); if (n > 0 && n <= 100) setSettings({ min: n }); }} />
         </Field>
+        <TermEnd hint="Optional. Your timetable stops after it, and Attendance shows how many classes you can miss before then." />
         <div className="field"><span>Appearance</span><Seg label="Appearance" value={prefs.theme} onChange={(theme) => setPrefs({ theme })} options={[['system', 'Automatic'], ['light', 'Light'], ['dark', 'Dark']]} /></div>
       </div>
 
@@ -42,7 +45,7 @@ export default function SettingsPage() {
           <div className="stack">
             <label className="row"><input className="check" type="checkbox" checked={settings.reminder} onChange={async (e) => {
               const on = e.target.checked;
-              if (on && !(await askNotifications())) return toast('Allow notifications for Boots in your phone’s settings.');
+              if (on && !(await askNotifications())) return toast(`Allow notifications for ${APP} in your phone’s settings.`);
               setSettings({ reminder: on });
             }} /><span>Remind me if classes are unmarked</span></label>
             {settings.reminder && <Field label="Time"><input className="in" type="time" value={settings.reminderTime} onChange={(e) => e.target.value && setSettings({ reminderTime: e.target.value })} /></Field>}
@@ -64,11 +67,11 @@ export default function SettingsPage() {
       <section>
         <h2>Your data</h2>
         <div className="row wrap">
-          <button className="btn" onClick={() => void saveFile(`boots-${ymd(new Date())}.json`, JSON.stringify(getState().data)).catch(() => toast('Couldn’t save the backup.'))}>Save a backup</button>
+          <button className="btn" onClick={() => void saveFile(`${APP.toLowerCase()}-${ymd(new Date())}.json`, JSON.stringify(getState().data)).catch(() => toast('Couldn’t save the backup.'))}>Save a backup</button>
           <button className="btn" onClick={() => file.current?.click()}>Restore a backup</button>
-          {legacy && <button className="btn" onClick={() => void saveFile('boots-old-version.json', legacy).catch(() => toast('Couldn’t save the file.'))}>Save old Boots data</button>}
+          {legacy && <button className="btn" onClick={() => void saveFile(`${APP.toLowerCase()}-old-version.json`, legacy).catch(() => toast('Couldn’t save the file.'))}>Save data from the old version</button>}
           <button className="btn danger" onClick={async () => {
-            if (!confirm('Erase everything in Boots on this device? This can’t be undone.')) return;
+            if (!confirm(`Erase everything in ${APP} on this device? This can’t be undone.`)) return;
             await cloud().then((c) => c?.auth.signOut({ scope: 'local' })).catch(() => {});
             eraseAll();
           }}>Erase everything</button>

@@ -41,10 +41,27 @@ export interface Session {
 const activeOn = (s: Slot, date: string) =>
   s.day === dayOf(date) && s.from <= date && (!s.until || date < s.until);
 
-/** Classes on a date, worked out from the timetable plus whatever has been recorded. */
-export function sessionsOn(data: Data, date: string): Session[] {
+export const isOff = (data: Data, date: string) => !!data.holidays[date] && !data.holidays[date].gone;
+
+/** True once the last day of classes has passed. */
+export const termOver = (data: Data, date: string) => !!data.settings.termEnd && date > data.settings.termEnd;
+
+/** Recorded classes grouped by date. Build it once before looking at many days: scanning every mark for each day is what made long ranges slow. */
+export type MarksByDate = Map<string, Mark[]>;
+export function marksByDate(data: Data): MarksByDate {
+  const out: MarksByDate = new Map();
+  for (const m of Object.values(data.marks)) {
+    const day = out.get(m.date);
+    if (day) day.push(m); else out.set(m.date, [m]);
+  }
+  return out;
+}
+
+/** Classes on a date, worked out from the timetable plus whatever has been recorded. Pass `marks` when asking about many days. */
+export function sessionsOn(data: Data, date: string, marks?: MarksByDate): Session[] {
   const out = new Map<string, Session>();
-  const off = data.holidays[date] && !data.holidays[date].gone;
+  // The timetable is silent on days off and after the term ends. Recorded classes still show.
+  const off = isOff(data, date) || termOver(data, date);
   const add = (x: Slot | Mark, id: string, m?: Mark) => {
     const subject = data.subjects[x.subjectId];
     if (!subject || subject.gone) return;
@@ -54,7 +71,7 @@ export function sessionsOn(data: Data, date: string): Session[] {
     });
   };
   if (!off) for (const s of live(data.slots)) if (activeOn(s, date)) add(s, `${date}|${s.id}`);
-  for (const m of Object.values(data.marks)) {
+  for (const m of marks ? marks.get(date) ?? [] : Object.values(data.marks)) {
     if (m.date !== date || m.gone) continue;
     // An unmarked regular class only exists while its timetable slot does.
     if (m.status || m.extra) add(m, m.id, m);
@@ -69,18 +86,18 @@ export function unmarkedBefore(data: Data, today: string): Session[] {
   for (const m of live(data.marks)) if (m.extra && !m.status && m.date < first) first = m.date;
   const floor = addDays(today, -200);
   if (first < floor) first = floor;
-  const out: Session[] = [];
+  const out: Session[] = [], marks = marksByDate(data);
   for (let d = addDays(today, -1); d >= first; d = addDays(d, -1))
-    out.push(...sessionsOn(data, d).filter((s) => !s.status));
+    out.push(...sessionsOn(data, d, marks).filter((s) => !s.status));
   return out;
 }
 
 /** The class happening now, or the next one within two weeks. */
 export function nextClass(data: Data, now: Date): Session | null {
-  const today = ymd(now), time = hm(now);
+  const today = ymd(now), time = hm(now), marks = marksByDate(data);
   for (let i = 0; i < 14; i++) {
     const d = addDays(today, i);
-    const hit = sessionsOn(data, d).find((s) => s.status !== 'cancelled' && (i > 0 || s.end > time));
+    const hit = sessionsOn(data, d, marks).find((s) => s.status !== 'cancelled' && (i > 0 || s.end > time));
     if (hit) return hit;
   }
   return null;
@@ -126,6 +143,70 @@ export function tally(data: Data, subject: Subject): Tally {
 export const minFor = (data: Data, s: Subject) => s.min ?? data.settings.min;
 export const subjectStats = (data: Data, s: Subject) => statsFor(tally(data, s), minFor(data, s));
 
+/** The subject's attendance if this one class is missed. Null before anything has been held. */
+export function ifMissed(data: Data, s: Session): Stats | null {
+  const t = tally(data, s.subject);
+  return t.held > 0 ? statsFor({ attended: t.attended, held: t.held + s.units }, minFor(data, s.subject)) : null;
+}
+
+// ---------- the rest of the term ----------
+/** Unmarked classes from today to the last day of term, per subject. Null when no last day is set. */
+export function leftThisTerm(data: Data, today: string): Record<string, number> | null {
+  const end = data.settings.termEnd;
+  if (!end) return null;
+  const out: Record<string, number> = {}, marks = marksByDate(data);
+  const last = end > addDays(today, 366) ? addDays(today, 366) : end;
+  for (let d = today; d <= last; d = addDays(d, 1))
+    for (const s of sessionsOn(data, d, marks)) if (!s.status) out[s.subjectId] = (out[s.subjectId] ?? 0) + s.units;
+  return out;
+}
+
+export interface Forecast {
+  /** Classes still to come this term. */
+  left: number;
+  /** How many of them can be missed, in any order, and still finish at or above the minimum. */
+  canMiss: number;
+  /** How many of them must be attended to finish there. Infinity if all of them isn't enough. */
+  mustAttend: number;
+  /** The final percentage if every one of them is attended. */
+  best: number | null;
+}
+
+/** Where a subject can end the term, given how many classes are left. */
+export function forecast({ attended, held }: Tally, left: number, min: number): Forecast {
+  const total = held + left;
+  if (total <= 0) return { left, canMiss: 0, mustAttend: 0, best: null };
+  const best = ((attended + left) / total) * 100;
+  // Missing x of them is fine while (attended + left - x) * 100 >= min * total.
+  const spare = Math.floor(((attended + left) * 100 - min * total) / 100 + EPS);
+  if (spare < 0) return { left, canMiss: 0, mustAttend: Infinity, best };
+  const canMiss = Math.min(left, spare);
+  return { left, canMiss, mustAttend: left - canMiss, best };
+}
+
+// ---------- days off ----------
+export interface DaysOff { from: string; to: string; name: string; dates: string[] }
+
+/** Days off as unbroken runs that share a name, earliest first. */
+export function daysOff(data: Data): DaysOff[] {
+  const out: DaysOff[] = [];
+  for (const h of live(data.holidays).sort((a, b) => a.id.localeCompare(b.id))) {
+    const last = out[out.length - 1], name = h.name ?? '';
+    if (last && addDays(last.to, 1) === h.id && last.name === name) { last.to = h.id; last.dates.push(h.id); }
+    else out.push({ from: h.id, to: h.id, name, dates: [h.id] });
+  }
+  return out;
+}
+
+/** Classes between two dates: `open` ones a day off would remove, and `marked` ones that stay. */
+export function classesBetween(data: Data, from: string, to: string) {
+  let open = 0, marked = 0;
+  const marks = marksByDate(data);
+  for (let d = from, i = 0; d <= to && i < 366; d = addDays(d, 1), i++)
+    for (const s of sessionsOn(data, d, marks)) { if (s.status) marked++; else if (!s.extra) open++; }
+  return { open, marked };
+}
+
 export function overall(data: Data): Stats {
   const t = live(data.subjects).map((s) => tally(data, s))
     .reduce((a, b) => ({ attended: a.attended + b.attended, held: a.held + b.held }), { attended: 0, held: 0 });
@@ -139,9 +220,9 @@ export function overall(data: Data): Stats {
 export function project(data: Data, from: string, to: string, today: string) {
   const start = from < today ? today : from;
   const extra: Record<string, Tally & { missed: number }> = {};
-  const end = to > addDays(today, 180) ? addDays(today, 180) : to;
+  const end = to > addDays(today, 180) ? addDays(today, 180) : to, marks = marksByDate(data);
   for (let d = today; d <= end; d = addDays(d, 1)) {
-    for (const s of sessionsOn(data, d)) {
+    for (const s of sessionsOn(data, d, marks)) {
       if (s.status) continue;
       const t = (extra[s.subjectId] ??= { attended: 0, held: 0, missed: 0 });
       t.held += s.units;

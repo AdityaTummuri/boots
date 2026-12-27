@@ -1,5 +1,6 @@
 'use client';
 import { useRef, useState } from 'react';
+import { APP } from '@/lib/brand';
 import { live, merge, parseData, Subject } from '@/lib/model';
 import { commit, getState, put, setSettings, toast, useData } from '@/lib/store';
 import { ImportTimetable } from './import-timetable';
@@ -35,7 +36,7 @@ export function Setup() {
 
   return (
     <main className="setup">
-      <div className="logo">Boots</div>
+      <div className="logo">{APP}</div>
       {step === 0 && (
         <form className="stack" style={{ marginTop: 44 }} onSubmit={(e) => { e.preventDefault(); if (minOk) { setSettings({ name: name.trim(), min: Number(min) }); setStep(1); scrollTo(0, 0); } }}>
           <h1>Know exactly which classes you can miss</h1>
@@ -50,7 +51,7 @@ export function Setup() {
             const f = e.target.files?.[0];
             let d = null;
             try { d = f && parseData(JSON.parse(await f.text())); } catch { /* not JSON */ }
-            if (d) commit(merge(getState().data, d)); else toast('That isn’t a Boots backup.');
+            if (d) commit(merge(getState().data, d)); else toast(`That isn’t a ${APP} backup.`);
           }} />
         </form>
       )}
@@ -66,7 +67,7 @@ export function Setup() {
           <h1>Where are you now?</h1>
           <p className="soft">Found {plural(subjects.length, 'subject')}. Enter your attendance up to yesterday, or leave these blank if the term is just starting.</p>
           <BaseCounts subjects={subjects} />
-          <button className="btn main" disabled={subjects.some((s) => s.baseAttended > s.baseHeld)} onClick={finish}>Start using Boots</button>
+          <button className="btn main" disabled={subjects.some((s) => s.baseAttended > s.baseHeld)} onClick={finish}>Start using {APP}</button>
         </div>
       )}
     </main>

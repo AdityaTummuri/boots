@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
+import { DaysOffList } from '@/components/days-off';
 import { ImportTimetable } from '@/components/import-timetable';
 import { SlotSheet } from '@/components/slot-sheet';
 import { Tasks } from '@/components/tasks';
@@ -10,13 +11,14 @@ import { toast, useData, useNow } from '@/lib/store';
 
 export default function Plan() {
   const data = useData(), { today } = useNow();
-  const [tab, setTab] = useState<'timetable' | 'tasks'>('timetable');
+  const [tab, setTab] = useState<'timetable' | 'tasks' | 'off'>('timetable');
   const [day, setDay] = useState(() => dayOf(today));
   const [sheet, setSheet] = useState<{ slot: Slot | null; day: number } | null>(null);
   const [importing, setImporting] = useState(false);
   useEffect(() => {
     const q = location.search;
     if (q.includes('tasks')) setTab('tasks');
+    if (q.includes('off')) setTab('off');
     if (q.includes('add')) setImporting(true);
     if (q) history.replaceState(null, '', location.pathname);
   }, []);
@@ -28,8 +30,8 @@ export default function Plan() {
   return (
     <main>
       <header className="head"><h1>Plan</h1></header>
-      <div style={{ maxWidth: 420 }}><Seg label="Show" value={tab} onChange={setTab} options={[['timetable', 'Timetable'], ['tasks', 'Tasks']]} /></div>
-      {tab === 'tasks' ? <Tasks /> : !slots.length ? (
+      <div style={{ maxWidth: 420 }}><Seg label="Show" value={tab} onChange={setTab} options={[['timetable', 'Timetable'], ['tasks', 'Tasks'], ['off', 'Days off']]} /></div>
+      {tab === 'tasks' ? <Tasks /> : tab === 'off' ? <DaysOffList /> : !slots.length ? (
         <div className="empty" style={{ marginTop: 20 }}>
           <h2>No timetable yet</h2><p className="soft">Add a photo of your timetable, or enter classes one at a time.</p>
           <div className="row wrap"><button className="btn main" onClick={() => setImporting(true)}>Add from photo</button><button className="btn" onClick={() => setSheet({ slot: null, day: 1 })}>Add a class</button></div>

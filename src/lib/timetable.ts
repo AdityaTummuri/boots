@@ -8,9 +8,11 @@ const norm = (s: string) => s.toLowerCase().replace(/&/g, 'and').replace(/[^\p{L
 export const changeDate = (data: Data, today: string) =>
   sessionsOn(data, today).some((s) => s.status && !s.extra) ? addDays(today, 1) : today;
 
-/** Ends a weekly class from `from` on, keeping its past. */
-export const endSlot = (s: Slot, from: string, at: number): Slot =>
-  s.from >= from ? { ...s, at, gone: true } : { ...s, at, until: from };
+/** Ends a weekly class from `from` on, keeping its past. The edit is stamped after the slot's last one, so it wins a sync even if another device's clock runs ahead. */
+export function endSlot(s: Slot, from: string, now: number): Slot {
+  const at = Math.max(now, s.at + 1);
+  return s.from >= from ? { ...s, at, gone: true } : { ...s, at, until: from };
+}
 
 /** Replaces the weekly timetable. Past attendance, and classes that didn't change, are left alone. */
 export function applyTimetable(data: Data, drafts: DraftSlot[], today: string, countPeriods: boolean): Data {

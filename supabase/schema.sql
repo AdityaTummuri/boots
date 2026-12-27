@@ -1,4 +1,5 @@
--- Boots cloud sync. Run once in Supabase: SQL Editor → paste → Run.
+-- Leeway cloud sync. Run once in Supabase: SQL Editor → paste → Run.
+-- The table is named after the app's first name, Boots. Keep it: installed copies sync to this name.
 create table if not exists public.boots_data (
   user_id uuid primary key default auth.uid() references auth.users (id) on delete cascade,
   data jsonb not null,

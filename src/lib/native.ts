@@ -1,7 +1,7 @@
 'use client';
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { Data, live } from './model';
-import { addDays, fmtPct, fmtTime, overall, sessionsOn, toDate, ymd } from './schedule';
+import { addDays, fmtPct, fmtTime, marksByDate, overall, sessionsOn, toDate, ymd } from './schedule';
 
 export const isApp = () => Capacitor.isNativePlatform();
 
@@ -11,9 +11,9 @@ const Widgets = registerPlugin<WidgetPlugin>('BootsWidgets');
 /** Gives the home-screen widgets two weeks of classes, so they stay right while the app is closed. */
 export async function updateWidgets(data: Data) {
   if (!isApp()) return;
-  const today = ymd(new Date()), classes = [];
+  const today = ymd(new Date()), classes = [], marks = marksByDate(data);
   for (let i = 0; i < 14; i++)
-    for (const s of sessionsOn(data, addDays(today, i)))
+    for (const s of sessionsOn(data, addDays(today, i), marks))
       if (s.status !== 'cancelled')
         classes.push({
           name: s.subject.name, room: s.room, time: `${fmtTime(s.start)} – ${fmtTime(s.end)}`,
@@ -33,10 +33,10 @@ export async function scheduleReminders(data: Data) {
   const ids = Array.from({ length: 14 }, (_, i) => ({ id: i + 1 }));
   await N.cancel({ notifications: ids });
   if (!data.settings.reminder || (await N.checkPermissions()).display !== 'granted') return;
-  const today = ymd(new Date());
+  const today = ymd(new Date()), marks = marksByDate(data);
   const notifications = ids.flatMap(({ id }) => {
     const date = addDays(today, id - 1), at = toDate(date, data.settings.reminderTime);
-    const n = sessionsOn(data, date).filter((s) => !s.status).length;
+    const n = sessionsOn(data, date, marks).filter((s) => !s.status).length;
     return n && at.getTime() > Date.now()
       ? [{ id, title: 'Mark today’s attendance', body: `${n} ${n === 1 ? 'class' : 'classes'} to mark`, schedule: { at, allowWhileIdle: true } }] : [];
   });
@@ -63,7 +63,7 @@ export async function saveFile(name: string, text: string) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
-/** Back button, and links from widgets and the Android share menu (boots://idea?text=…). */
+/** Back button, and links from widgets and the Android share menu (boots://idea?text=…, the scheme from the app's first name). */
 export async function connectApp(on: { open: (path: string, text: string) => void; back: () => boolean }) {
   if (!isApp()) return;
   const { App } = await import('@capacitor/app');
@@ -89,6 +89,7 @@ export const hasClasses = (d: Data) => live(d.slots).some((s) => !s.until);
 
 // ---------- updates ----------
 export interface Update { current: string; latest: string; apk: string }
+// The repository kept its name when the app was renamed, so installed copies still find their updates.
 const RELEASES = 'https://api.github.com/repos/AdityaTummuri/boots/releases/latest';
 const UPDATE_KEY = 'boots.update';
 

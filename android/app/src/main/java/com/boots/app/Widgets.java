@@ -56,8 +56,8 @@ final class Widgets {
         v.setOnClickPendingIntent(R.id.root, open(c, "today"));
         boolean setUp = data(c).has("classes");
         if (next == null) {
-            v.setTextViewText(R.id.when, "Boots");
-            v.setTextViewText(R.id.name, setUp ? "No classes coming up" : "Open Boots to set up");
+            v.setTextViewText(R.id.when, "Leeway");
+            v.setTextViewText(R.id.name, setUp ? "No classes coming up" : "Open Leeway to set up");
         } else {
             long start = next.optLong("start");
             String day = start <= now ? "Happening now"

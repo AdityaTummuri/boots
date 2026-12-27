@@ -1,5 +1,5 @@
 // Pages come from the network first, so updates arrive; the saved copy is used offline.
-const CACHE = 'boots-3';
+const CACHE = 'boots-4';
 const PAGES = ['/', '/attendance/', '/plan/', '/ideas/', '/settings/'];
 self.addEventListener('install', (e) => {
   self.skipWaiting();
