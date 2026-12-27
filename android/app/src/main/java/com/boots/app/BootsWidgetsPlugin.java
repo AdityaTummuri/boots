@@ -35,7 +35,7 @@ public class BootsWidgetsPlugin extends Plugin {
         call.resolve();
     }
 
-    /** Matches the system bars to the theme chosen in Boots. */
+    /** Matches the system bars to the theme chosen in the app. */
     @PluginMethod
     public void setDark(PluginCall call) {
         boolean dark = Boolean.TRUE.equals(call.getBoolean("dark", false));

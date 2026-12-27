@@ -1,5 +1,6 @@
 'use client';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { APP } from './brand';
 import { merge, parseData } from './model';
 import { commit, getState } from './store';
 
@@ -38,7 +39,7 @@ async function run() {
   const { data: row, error } = await c.from('boots_data').select('data').eq('user_id', user.id).maybeSingle();
   if (error) throw new Error(error.message);
   const remote = row ? parseData(row.data) : null;
-  if (row && !remote) throw new Error('The cloud copy isn’t readable by this version of Boots.');
+  if (row && !remote) throw new Error(`The cloud copy isn’t readable by this version of ${APP}.`);
   if (remote) {
     const merged = merge(getState().data, remote);
     if (!same(merged, getState().data)) commit(merged);

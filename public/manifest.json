@@ -1,5 +1,5 @@
 {
-  "id": "/", "name": "Boots", "short_name": "Boots", "description": "Your timetable, attendance, tasks and ideas.",
+  "id": "/", "name": "Leeway", "short_name": "Leeway", "description": "Your timetable, attendance, tasks and ideas.",
   "start_url": "/", "display": "standalone", "background_color": "#121311", "theme_color": "#121311",
   "icons": [
     { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },

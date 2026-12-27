@@ -6,16 +6,16 @@ import { CatchUp, ClassRow, classesLeft, ExtraClass, MarkButtons } from '@/compo
 import { TaskRow } from '@/components/tasks';
 import { plural } from '@/components/ui';
 import { UpdateBanner } from '@/components/update';
+import { APP } from '@/lib/brand';
 import { live } from '@/lib/model';
 import { hasClasses } from '@/lib/native';
-import { addDays, fmtPct, fmtTime, midDate, minFor, nextClass, overall, Session, sessionsOn, statsFor, subjectStats, tally, toDate, unmarkedBefore, ymd } from '@/lib/schedule';
-import { put, remove, toast, useData, useNow } from '@/lib/store';
+import { addDays, fmtPct, fmtTime, ifMissed, isOff, midDate, nextClass, overall, Session, sessionsOn, subjectStats, termOver, toDate, unmarkedBefore, ymd } from '@/lib/schedule';
+import { markMany, put, remove, toast, useData, useNow } from '@/lib/store';
 
 function Next({ s, now, today }: { s: Session; now: Date; today: string }) {
   const mins = Math.ceil((toDate(s.date, s.start).getTime() - now.getTime()) / 60_000);
   const started = mins <= 0;
-  const data = useData(), t = tally(data, s.subject), min = minFor(data, s.subject);
-  const skip = statsFor({ attended: t.attended, held: t.held + s.units }, min);
+  const skip = ifMissed(useData(), s);
   const when = started ? 'Happening now' : s.date !== today ? `Next class, ${midDate(s.date, today)}`
     : mins < 60 ? `Next class, in ${mins} min` : `Next class, in ${Math.floor(mins / 60)} h${mins % 60 ? ` ${mins % 60} min` : ''}`;
   return (
@@ -27,7 +27,7 @@ function Next({ s, now, today }: { s: Session; now: Date; today: string }) {
         <div><dt>When</dt><dd>{fmtTime(s.start)} – {fmtTime(s.end)}</dd></div>
       </dl>
       {started ? <div style={{ marginTop: 18 }}><MarkButtons s={s} /></div>
-        : t.held > 0 && <p className="soft" style={{ marginTop: 16 }}>Missing it would put you at {fmtPct(skip.pct)}{skip.state === 'low' ? `, below your ${min}%` : ''}.</p>}
+        : skip && <p className="soft" style={{ marginTop: 16 }}>Missing it would put you at {fmtPct(skip.pct)}{skip.state === 'low' ? `, below your ${skip.min}%` : ''}.</p>}
     </div>
   );
 }
@@ -38,7 +38,8 @@ export default function Today() {
   const list = sessionsOn(data, today), next = nextClass(data, now);
   const old = unmarkedBefore(data, today);
   const left = list.filter((s) => s.end > time && s.status !== 'cancelled').length;
-  const off = !!data.holidays[today] && !data.holidays[today].gone;
+  const off = isOff(data, today), over = termOver(data, today);
+  const open = list.filter((s) => !s.status), begun = open.filter((s) => s.start <= time);
   const soon = addDays(today, 3);
   const due = live(data.tasks).filter((t) => t.due && t.due <= soon && (!t.done || ymd(new Date(t.at)) === today)).sort((a, b) => a.due!.localeCompare(b.due!));
   const o = overall(data);
@@ -50,7 +51,7 @@ export default function Today() {
       <header className="head">
         <div>
           <h1>{now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</h1>
-          <p className="soft">{off ? 'Day off' : left ? `${classesLeft(left)} left today` : list.length ? 'Classes are done for today' : 'No classes today'}</p>
+          <p className="soft">{off ? 'Day off' : left ? `${classesLeft(left)} left today` : list.length ? 'Classes are done for today' : over && any ? 'The term is over' : 'No classes today'}</p>
         </div>
         <Link className="icon set" href="/settings" aria-label="Settings"><Settings size={23} /></Link>
       </header>
@@ -58,8 +59,13 @@ export default function Today() {
       <div className="split">
         <div>
           {!any && !list.length ? (
-            <div className="empty"><h2>Add your timetable to get started</h2><p className="soft">Take a photo of it and Boots will set up your classes.</p><Link className="btn main" href="/plan?add">Add timetable</Link></div>
+            <div className="empty"><h2>Add your timetable to get started</h2><p className="soft">Take a photo of it and {APP} will set up your classes.</p><Link className="btn main" href="/plan?add">Add timetable</Link></div>
           ) : next && <Next s={next} now={now} today={today} />}
+          {over && any && (
+            <Link className="item note" style={{ marginTop: 16, textDecoration: 'none' }} href="/attendance#term">
+              <span className="grow">Classes stopped after <b>{midDate(data.settings.termEnd!, today)}</b>, your last day of term</span><span className="link">Change</span>
+            </Link>
+          )}
           {old.length > 0 && (
             <button className="item note" style={{ marginTop: 16 }} onClick={() => setSheet('catch')}>
               <span className="grow"><b>{classesLeft(old.length)}</b> from earlier {old.length === 1 ? 'isn’t' : 'aren’t'} marked</span><span className="link">Mark</span>
@@ -70,11 +76,16 @@ export default function Today() {
               <div className="sec"><h2>Classes</h2>
                 <span className="row">
                   {off ? <button className="link small" onClick={() => remove('holidays', today)}>Undo day off</button>
-                    : list.some((s) => !s.status) && <button className="link small" onClick={() => { put('holidays', { id: today }); toast('Marked as a day off', () => remove('holidays', today)); }}>Day off</button>}
+                    : open.length > 0 && <button className="link small" onClick={() => { put('holidays', { id: today }); toast('Marked as a day off', () => remove('holidays', today)); }}>Day off</button>}
                   <button className="link small" onClick={() => setSheet('extra')}>Add one-off</button>
                 </span>
               </div>
-              {list.length ? <ul className="day">{list.map((s) => <ClassRow key={s.id} s={s} buttons={!(s.id === next?.id && s.start <= time)} />)}</ul> : <p className="soft">{off ? 'You marked today as a day off.' : 'Nothing scheduled today.'}</p>}
+              {list.length ? <ul className="day">{list.map((s) => <ClassRow key={s.id} s={s} warn={s.id !== next?.id} buttons={!(s.id === next?.id && s.start <= time)} />)}</ul> : <p className="soft">{off ? 'You marked today as a day off.' : over && any ? 'Nothing scheduled: the term has ended.' : 'Nothing scheduled today.'}</p>}
+              {begun.length > 1 && (
+                <div style={{ marginTop: 18 }}>
+                  <button className="btn s" onClick={() => { markMany(begun, 'present'); toast(`${classesLeft(begun.length)} marked present`, () => markMany(begun, null)); }}>Mark {begun.length === open.length ? 'all' : `the first ${begun.length}`} present</button>
+                </div>
+              )}
             </section>
           )}
         </div>

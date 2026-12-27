@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
+import { APP } from '@/lib/brand';
 import { appVersion, checkUpdate, openUpdate, Update } from '@/lib/native';
 import { toast } from '@/lib/store';
 
@@ -15,7 +16,7 @@ export function UpdateBanner() {
   if (!u) return null;
   return (
     <button className="item note" style={{ marginBottom: 16 }} onClick={() => start(u)}>
-      <span className="grow">Boots <b>{u.latest}</b> is available</span><span className="link">Update</span>
+      <span className="grow">{APP} <b>{u.latest}</b> is available</span><span className="link">Update</span>
     </button>
   );
 }
@@ -33,7 +34,7 @@ export function UpdateSettings() {
   return (
     <section>
       <h2>Updates</h2>
-      <p>You have Boots {version}.{u && <> Version <b>{u.latest}</b> is available.</>}</p>
+      <p>You have {APP} {version}.{u && <> Version <b>{u.latest}</b> is available.</>}</p>
       <div className="row wrap" style={{ marginTop: 12 }}>
         {u ? <button className="btn main" onClick={() => start(u)}>Update to {u.latest}</button> : (
           <button className="btn" disabled={state === 'checking'} onClick={async () => {

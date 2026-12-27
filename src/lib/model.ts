@@ -1,4 +1,4 @@
-/** Everything Boots stores. Records carry `at` (last edit, ms) so devices can be merged. */
+/** Everything the app stores. Records carry `at` (last edit, ms) so devices can be merged. */
 export interface Rec { id: string; at: number; gone?: boolean }
 
 export type Status = 'present' | 'absent' | 'cancelled';
@@ -8,7 +8,7 @@ export interface Subject extends Rec {
   code: string;
   /** Overrides the global minimum when set. */
   min: number | null;
-  /** Classes counted before Boots started tracking. */
+  /** Classes counted before the app started tracking. */
   baseAttended: number;
   baseHeld: number;
 }
@@ -48,8 +48,8 @@ export interface Task extends Rec {
 
 export interface Idea extends Rec { text: string; pinned: boolean; created: number }
 
-/** A day off. id is the date. */
-export type Holiday = Rec;
+/** A day off. id is the date. `name` is what the break is called, if it was given one. */
+export interface Holiday extends Rec { name?: string }
 
 export interface Settings {
   at: number;
@@ -58,6 +58,8 @@ export interface Settings {
   reminder: boolean;
   reminderTime: string;
   ready: boolean;
+  /** Last day of classes this term. Timetable classes stop after it. */
+  termEnd: string | null;
 }
 
 export interface Data {
@@ -76,7 +78,7 @@ export type Collection = (typeof COLLECTIONS)[number];
 
 export const emptyData = (): Data => ({
   v: 3,
-  settings: { at: 0, name: '', min: 80, reminder: false, reminderTime: '17:30', ready: false },
+  settings: { at: 0, name: '', min: 80, reminder: false, reminderTime: '17:30', ready: false, termEnd: null },
   subjects: {}, slots: {}, marks: {}, tasks: {}, ideas: {}, holidays: {},
 });
 
@@ -100,7 +102,9 @@ export function merge(a: Data, b: Data): Data {
   return out;
 }
 
-/** Validates data from a backup file or the cloud. Returns null if it isn't Boots data. */
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Validates data from a backup file or the cloud. Returns null if it isn't this app's data. */
 export function parseData(raw: unknown): Data | null {
   if (!raw || typeof raw !== 'object') return null;
   const r = raw as Record<string, unknown>;
@@ -108,6 +112,7 @@ export function parseData(raw: unknown): Data | null {
   const out = emptyData();
   out.settings = { ...out.settings, ...(r.settings as Settings) };
   if (!(out.settings.min > 0 && out.settings.min <= 100)) out.settings.min = 80;
+  if (typeof out.settings.termEnd !== 'string' || !DATE.test(out.settings.termEnd)) out.settings.termEnd = null;
   const need: Record<Collection, string[]> = {
     subjects: ['name'], slots: ['subjectId', 'start', 'end', 'from'], marks: ['subjectId', 'date', 'start', 'end'],
     tasks: ['title'], ideas: ['text'], holidays: [],
@@ -118,6 +123,7 @@ export function parseData(raw: unknown): Data | null {
     for (const [id, rec] of Object.entries(col as Record<string, Record<string, unknown>>)) {
       if (!rec || typeof rec !== 'object' || rec.id !== id || typeof rec.at !== 'number') continue;
       if (need[c].some((k) => typeof rec[k] !== 'string')) continue;
+      if (c === 'holidays' && !DATE.test(id)) continue;
       (out[c] as Record<string, unknown>)[id] = rec;
     }
   }

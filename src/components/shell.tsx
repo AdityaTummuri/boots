@@ -3,6 +3,7 @@ import { CalendarDays, Lightbulb, Percent, Plus, Settings, Sun } from 'lucide-re
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { ReactNode, useEffect } from 'react';
+import { APP } from '@/lib/brand';
 import { connectApp, scheduleReminders, setStatusBar, updateWidgets } from '@/lib/native';
 import { getState, hideToast, load, openCapture, useNow, useStore } from '@/lib/store';
 import { syncNow } from '@/lib/sync';
@@ -68,7 +69,7 @@ export function Shell({ children }: { children: ReactNode }) {
       {!loaded ? null : !ready ? <Setup /> : (
         <div className="app">
           <nav className="nav" aria-label="Main">
-            <span className="brand logo">Boots</span>
+            <span className="brand logo">{APP}</span>
             {TABS.map(([href, text, Icon]) => <Link key={href} href={href} aria-current={path === href ? 'page' : undefined}><Icon size={22} aria-hidden />{text}</Link>)}
             <Link className="set" href="/settings" aria-current={path === '/settings' ? 'page' : undefined}><Settings size={22} aria-hidden />Settings</Link>
           </nav>

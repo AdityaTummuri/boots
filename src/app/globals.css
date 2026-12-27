@@ -1,6 +1,7 @@
 @import '@fontsource-variable/archivo/wdth.css';
 
-/* Boots: black leather, yellow welt stitching. The stitch is the one ornament. */
+/* Leeway: black leather, yellow stitching. The stitch is the one ornament: every dash is a class, and the
+   dashes still ahead of you are your leeway. */
 :root {
   --bg: #f1f2f0; --surface: #fff; --sunk: #e6e8e4; --ink: #151613; --soft: #5a5d56; --line: #d7d9d4;
   --leather: #191a17; --on-leather: #f6f6f1; --leather-soft: #b1b3aa; --stitch: #f5c518;
@@ -74,7 +75,8 @@ section > h2, .sec { margin-bottom: 10px; }
 .in { width: 100%; min-width: 0; min-height: 46px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); font-weight: 400; font-size: 16px; }
 .in::placeholder { color: var(--soft); opacity: .8; }
 textarea.in { resize: vertical; min-height: 110px; display: block; }
-.two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+/* Two columns, dropping to one when a field would be too narrow to show a whole date. */
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(140px, calc(50% - 6px)), 1fr)); gap: 12px; }
 .seg { display: flex; background: var(--sunk); border-radius: var(--r); padding: 3px; gap: 2px; }
 .seg button { flex: 1; min-height: 40px; min-width: 0; padding: 0 10px; border: 0; background: none; border-radius: 8px; font-weight: 600; font-size: 15px; color: var(--soft); }
 .seg button[aria-pressed='true'] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px #0002; }
@@ -90,7 +92,7 @@ textarea.in { resize: vertical; min-height: 110px; display: block; }
 .list > :last-child { border-bottom: 1px solid var(--line); }
 .item { display: flex; align-items: center; gap: 12px; padding: 10px 0; min-height: 60px; width: 100%; text-align: left; }
 button.item { background: none; border: 0; }
-button.item.note { background: var(--sunk); padding: 6px 14px; }
+.item.note { background: var(--sunk); padding: 6px 14px; }
 .name { font-weight: 600; }
 .empty { padding: 28px 20px; border: 2px dashed var(--line); border-radius: var(--r); display: grid; gap: 12px; justify-items: start; }
 
@@ -187,5 +189,7 @@ dialog::backdrop { background: #0009; }
   .week > div { display: grid; gap: 6px; } .week h3 { font-size: 14.5px; padding-bottom: 4px; }
   dialog { margin: auto; max-width: 540px; border-radius: 18px; }
 }
+/* At 360px, the commonest Android width, the three mark buttons were 7px too wide for their column. */
+@media (max-width: 374px) { .cls .mk { padding: 0 4px; } }
 @media (max-width: 359px) { .cls .marks { margin-left: -100px; } .cls .thread::before { bottom: calc(100% - 60px); } }
 @media (prefers-reduced-motion: reduce) { * { animation-duration: .01ms !important; } .busy { animation: none; } }

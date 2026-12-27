@@ -1,7 +1,8 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Boots</string>
-    <string name="title_activity_main">Boots</string>
+    <string name="app_name">Leeway</string>
+    <string name="title_activity_main">Leeway</string>
+    <!-- The package keeps its first name, so the renamed app still installs over the old one and keeps its data. -->
     <string name="package_name">com.boots.app</string>
     <string name="custom_url_scheme">com.boots.app</string>
     <string name="widget_nextclass">Your next class, with its room and time</string>

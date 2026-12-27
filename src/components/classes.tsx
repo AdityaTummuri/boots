@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { live, Status } from '@/lib/model';
-import { fmtDate, fmtTime, midDate, Session, unmarkedBefore } from '@/lib/schedule';
+import { fmtDate, fmtPct, fmtTime, ifMissed, isOff, midDate, Session, subjectStats, unmarkedBefore } from '@/lib/schedule';
 import { addExtra, mark, markMany, put, toast, useData, useNow } from '@/lib/store';
 import { Field, plural, Sheet } from './ui';
 
@@ -13,7 +13,16 @@ export function MarkButtons({ s }: { s: Session }) {
   return <div className="marks">{b('present', 'Present', 'yes')}{b('absent', 'Absent', 'no')}{b('cancelled', 'Cancelled', 'off')}</div>;
 }
 
-export function ClassRow({ s, buttons = true }: { s: Session; buttons?: boolean }) {
+/** Shown only when missing the class would cost something: quiet when there's room to spare. */
+function SkipWarning({ s }: { s: Session }) {
+  const data = useData(), after = ifMissed(data, s);
+  if (after?.state !== 'low') return null;
+  return subjectStats(data, s.subject).state === 'low'
+    ? <div className="bad small name">Below {after.min}%, so don’t miss this</div>
+    : <div className="warn small name">Missing it drops you to {fmtPct(after.pct)}</div>;
+}
+
+export function ClassRow({ s, buttons = true, warn = false }: { s: Session; buttons?: boolean; warn?: boolean }) {
   return (
     <li className="cls" data-s={s.status ?? undefined} data-done={s.status ? '' : undefined}>
       <div className="t"><b>{fmtTime(s.start)}</b><br /><span className="soft">{fmtTime(s.end)}</span></div>
@@ -21,6 +30,7 @@ export function ClassRow({ s, buttons = true }: { s: Session; buttons?: boolean 
       <div>
         <div className="name">{s.subject.name}</div>
         <div className="soft small">{[s.room, s.extra && 'Extra class', s.units > 1 && `Counts as ${s.units}`].filter(Boolean).join(', ')}</div>
+        {warn && !s.status && <SkipWarning s={s} />}
         {buttons && <MarkButtons s={s} />}
       </div>
     </li>
@@ -37,7 +47,7 @@ export function CatchUp({ onClose }: { onClose: () => void }) {
     <Sheet title="Unmarked classes" onClose={onClose}>
       {days.map((d) => {
         const list = ids.filter((s) => s.date === d).map(now), left = list.filter((s) => !s.status);
-        const off = !!data.holidays[d] && !data.holidays[d].gone;
+        const off = isOff(data, d);
         return (
           <section key={d} style={{ marginTop: 12, marginBottom: 32 }}>
             <div className="sec wrap">

@@ -1,8 +1,9 @@
 'use client';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Collection, Data, emptyData, Idea, live, merge, newId, parseData, Rec, Settings, Status, Task } from './model';
-import { hm, Session, ymd } from './schedule';
+import { addDays, hm, Session, ymd } from './schedule';
 
+// Storage keys keep the app's first name, so a renamed app still finds its data. See brand.ts.
 const KEY = 'boots.v3', PREFS = 'boots.prefs', LEGACY = 'boots.legacy';
 
 /** Kept on this device only: never synced, never put in a backup. */
@@ -136,9 +137,33 @@ export const addIdea = (text: string) => put('ideas', { id: newId(), text: text.
 export const addTask = (t: Pick<Task, 'title' | 'due' | 'subjectId'>) => put('tasks', { id: newId(), ...t, done: false, created: Date.now() } as Task);
 
 export function removeSubject(id: string) {
-  const d = state.data, slots = { ...d.slots }, at = Date.now();
-  for (const s of live(slots)) if (s.subjectId === id) slots[s.id] = { ...s, at, gone: true };
-  commit({ ...d, slots, subjects: { ...d.subjects, [id]: { ...d.subjects[id], at, gone: true } } });
+  const d = state.data, slots = { ...d.slots };
+  for (const s of live(slots)) if (s.subjectId === id) slots[s.id] = { ...s, at: stamp(s), gone: true };
+  commit({ ...d, slots, subjects: { ...d.subjects, [id]: { ...d.subjects[id], at: stamp(d.subjects[id]), gone: true } } });
+}
+
+/** The longest break that can be added at once. */
+export const MAX_DAYS_OFF = 120;
+
+/** Marks every day from `from` to `to` as a day off, in one save. Returns the undo, which puts each day back as it was. */
+export function addDaysOff(from: string, to: string, name: string): () => void {
+  const before = state.data.holidays, holidays = { ...before }, dates: string[] = [];
+  for (let d = from; d <= to && dates.length < MAX_DAYS_OFF; d = addDays(d, 1)) {
+    holidays[d] = { id: d, at: stamp(before[d]), ...(name.trim() ? { name: name.trim() } : {}) };
+    dates.push(d);
+  }
+  commit({ ...state.data, holidays });
+  return () => {
+    const now = { ...state.data.holidays };
+    for (const d of dates) now[d] = before[d] && !before[d].gone ? { ...before[d], at: stamp(now[d]) } : { ...now[d], at: stamp(now[d]), gone: true };
+    commit({ ...state.data, holidays: now });
+  };
+}
+
+export function removeDaysOff(dates: string[]) {
+  const holidays = { ...state.data.holidays };
+  for (const d of dates) if (holidays[d]) holidays[d] = { ...holidays[d], at: stamp(holidays[d]), gone: true };
+  commit({ ...state.data, holidays });
 }
 
 export function eraseAll() {
